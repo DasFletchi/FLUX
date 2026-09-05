@@ -1,4 +1,4 @@
-[gd_resource type="VoxelGeneratorGraph" format=3 uid="uid://cx3ceoxafn85i"]
+[gd_resource type="VoxelGeneratorGraph" format=3 uid="uid://dlac74onw20wy"]
 
 [sub_resource type="ZN_FastNoiseLite" id="ZN_FastNoiseLite_i7141"]
 
@@ -11,6 +11,12 @@ graph_data = {
 "gui_position": Vector2(1000, 80),
 "type": "Subtract"
 },
+"11": {
+"auto_connect": false,
+"gui_position": Vector2(1340, 140),
+"text": "bisher nur binary",
+"type": "Comment"
+},
 "2": {
 "auto_connect": false,
 "gui_position": Vector2(140, 200),
@@ -18,20 +24,20 @@ graph_data = {
 },
 "6": {
 "auto_connect": false,
-"gui_position": Vector2(1560, 80),
+"gui_position": Vector2(1600, -60),
 "type": "OutputType"
 },
 "7": {
 "a": 0.0,
 "auto_connect": false,
 "b": 1.0,
-"gui_position": Vector2(1240, 40),
+"gui_position": Vector2(1320, -40),
 "threshold": 0.0,
 "type": "Select"
 },
 "8": {
 "auto_connect": true,
-"gui_position": Vector2(460, 20),
+"gui_position": Vector2(500, -80),
 "noise": SubResource("ZN_FastNoiseLite_i7141"),
 "type": "FastNoise3D",
 "x": 0.0,
