@@ -1,21 +1,37 @@
-[gd_resource type="VoxelGeneratorGraph" format=3 uid="uid://cx3ceoxafn85i"]
+[gd_resource type="VoxelGeneratorGraph" format=3 uid="uid://odbmhye05i28"]
 
 [sub_resource type="ZN_FastNoiseLite" id="ZN_FastNoiseLite_i7141"]
 
 [resource]
 graph_data = {
-"connections": [[9, 0, 10, 1], [8, 0, 10, 0], [7, 0, 6, 0], [2, 0, 9, 0], [10, 0, 7, 2]],
+"connections": [[16, 0, 15, 0], [9, 0, 10, 1], [8, 0, 10, 0], [15, 0, 6, 0], [2, 0, 9, 0], [10, 0, 16, 0]],
 "nodes": {
 "10": {
 "auto_connect": false,
 "gui_position": Vector2(1000, 80),
 "type": "Subtract"
 },
-"11": {
+"12": {
+"a": 2.0,
 "auto_connect": false,
-"gui_position": Vector2(1340, 140),
-"text": "bisher nur binary",
-"type": "Comment"
+"b": 3.0,
+"gui_position": Vector2(1140, -320),
+"t": 0.0,
+"threshold": 0.5,
+"type": "Select"
+},
+"15": {
+"auto_connect": false,
+"gui_position": Vector2(1540, -40),
+"max": 3.0,
+"min": 0.0,
+"type": "Clamp"
+},
+"16": {
+"auto_connect": false,
+"b": 25.0,
+"gui_position": Vector2(1260, 240),
+"type": "Multiply"
 },
 "2": {
 "auto_connect": false,
@@ -24,14 +40,15 @@ graph_data = {
 },
 "6": {
 "auto_connect": false,
-"gui_position": Vector2(1600, -60),
+"gui_position": Vector2(2000, -140),
 "type": "OutputType"
 },
 "7": {
 "a": 0.0,
 "auto_connect": false,
-"b": 1.0,
-"gui_position": Vector2(1320, -40),
+"b": 0.0,
+"gui_position": Vector2(1320, -320),
+"t": 0.0,
 "threshold": 0.0,
 "type": "Select"
 },
