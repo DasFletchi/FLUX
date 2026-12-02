@@ -15,6 +15,12 @@ You can find the current [GDD](https://docs.google.com/document/d/11Ip6rSM0H4UV5
 - [ ] **FastNoise2_3D (SIMD):** Recompile the addon with `fastnoise2=yes` and switch to `FastNoise2_3D` in the biome graphs (`Bifrost_desert` / `Bifrost_meadow`) to squeeze out the final 10–15% performance when flying fast through the voxel world.
 - [ ] **Texture Atlas / Texture Array:** Convert individual block materials to a unified texture atlas using `VoxelBlockyModelCube`'s native tile mapping (`atlas_size_in_tiles`, `tile_top`, etc.). This will merge chunk meshes into a single surface and reduce draw calls down to 1 per chunk for lower-end hardware.
 
+### TODOs / Physics & Destruction
+- [ ] **Block Aimbot:** Steer falling blocks mid-air so they land centered inside free voxel grid slots instead of sliding on edges.
+- [ ] **Floating Block Collapse (Flood-Fill):** Detect disconnected blocks when supports are broken and convert them into falling physics blocks.
+- [ ] **Structural Weight & Overhang Stress:** Add per-material weight and support limits so over-extended overhangs collapse.
+- [ ] ~~**Combined Falling Chunks:** Simulate disconnected multi-block structures as single rotating/tilting compound rigid bodies.~~ *(Deferred — out of scope for now due to dynamic meshing, center-of-mass, grid-resnap, and multiplayer cluster sync complexity.)*
+
 
 
 # CONTRIBUTING
