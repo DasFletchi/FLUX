@@ -1,9 +1,13 @@
 class_name VPhysics
-#da diese funktion nur mathe ist mssen wir das hier auch an gar nichts childen oder so was doch tbh schonmal sehr nice ist. wir müssen jedoch den block interactor childen weil @rpc kann man nicht mit einer static klasse machen. Ausserdem müssen die cams ja auch um den raycast zu schiesen an jedem einzelnden spieler dran sein und shit. 
+#da diese funktion nur mathe ist mssen wir das hier auch an gar nichts childen oder so was doch tbh schonmal sehr nice ist. wir müssen jedoch den block interactor childen weil @rpc kann man nicht mit einer static klasse machen. Ausserdem müssen die cams ja auch um den raycast zu schiesen an jedem einzelnden spieler dran sein und shit.
 extends Node
 
-var gravity_vector = Vector3(0, -ProjectSettings.get_setting("physics/3d/default_gravity"), 0)
-var time = 0
+static var max_time: float = 10.0
+static var gravity_vector = Vector3(0, -ProjectSettings.get_setting("physics/3d/default_gravity"), 0)
+static var max_step: float = 0.25
+static var last_free_position
+static var safe_speed_min: float = 1.
+static var last_free_time: float = 0.0
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -15,13 +19,37 @@ func _process(delta: float) -> void:
 	pass
 
 
-func calc_pos_caller():
-	if is_multiplayer_authority():
-		time = time + 0.1
-		#calc_pos(time)
 
+static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: VoxelTerrain, voxel_tool: VoxelTool):
+	var t: float = 0.0
+	var is_air: bool = true
+	var future_position: Vector3
+	last_free_time = 0.0 #just to be clean at every new run :3, its not hard and may or may not be fixing a bug idk tbf
+	last_free_position = starting_pos #just to avoid null/nil errors would be annoying woudnt it
+	while max_time > t and is_air == true:
+		var current_speed = (velocity + gravity_vector * t).length() #you always do times the time not add the time
+		#A Vector3 is 3 numbers. .lenght() makes it one number, our speed
+		var safe_speed = maxf(current_speed, safe_speed_min) #maxf just chooses the bigger float
+		var step_time = max_step / safe_speed
+		step_time = clamp(step_time, 0.001, 0.1) #we dont want it to be too small or too big, so we clamp it between 0.001 and 0.1, so our simulation stays fairly accurate and not eating the CPU
+		t = step_time + t
+		future_position = calc_pos(starting_pos, velocity, t)
+		is_air = calc_pos_checker(future_position, terrain, voxel_tool, t)
+	if is_air == false:
+		var final_voxel_position = real_to_voxel(last_free_position, terrain, voxel_tool)
+		var final_real_position = voxel_to_real(final_voxel_position, terrain, voxel_tool)
+		if last_free_time > 0.0:
+			var new_velocity_compounded = (
+				final_real_position - starting_pos
+				- 0.5 * gravity_vector * last_free_time * last_free_time
+				#now the thing under the bruchstrich (sorry for german :sob:)
+				#/ last_free_time we cant do that just yet because godot calcucates addition and subtraction precedence
+			)
+			var new_velocity = new_velocity_compounded / last_free_time
+			return { "found": true, "target_pos": final_real_position, "velocity": new_velocity }
+	return { "found": false }
 
-func calc_pos(starting_pos: Vector3, velocity: Vector3, time: float):
+static func calc_pos(starting_pos: Vector3, velocity: Vector3, time: float):
 	var future_position = (
 		starting_pos
 		+ velocity * time
@@ -30,17 +58,25 @@ func calc_pos(starting_pos: Vector3, velocity: Vector3, time: float):
 	#hätte ich auch hier als one liner schreiben könne aber so ist es leserlicher macht keinen unterschied ausser für dich der das hieer grade liest
 	return future_position
 
+static func calc_pos_checker(future_position: Vector3, terrain: VoxelTerrain, voxel_tool: VoxelTool, t: float):
+	var voxel_pos = Vector3i(terrain.to_local(future_position).floor()) #das wandelt wie voxel pos aus dem rechner in die VoxelBuffer grössenordnung um. das .floor() rundet die zahl, aber in geiler.
+	var is_air = voxel_tool.get_voxel(voxel_pos) == 0 #das gibt ein ja nein zurück
+	if is_air == true:
+		last_free_position = future_position
+		last_free_time = t
+	return is_air
 
-func calc_pos_checker(future_position: Vector3):
+
+
+static func real_to_voxel(future_position: Vector3, terrain: VoxelTerrain, voxel_tool: VoxelTool):
+	var voxel_pos = Vector3i(terrain.to_local(future_position).floor())
+	return voxel_pos
+
+
+static func voxel_to_real(voxel_pos: Vector3i, terrain: VoxelTerrain, voxel_tool: VoxelTool):
+	var real_pos = terrain.to_global(Vector3(voxel_pos) + Vector3(0.5, 0.5, 0.5)) #in that bracket, every voxel is still 1³
+	return real_pos
+
+
+static func homing_misflight_handler():
 	pass
-
-
-
-## QUANTIZISING THE POSITION
-func snap_position(pos: Vector3) -> Vector3: #in the bracket is what the function takes, out of the bracket is what it gives (good relationship lol)
-	return Vector3(
-		snappedf(pos.x, 0.25),
-		snappedf(pos.y, 0.25),
-		snappedf(pos.z, 0.25),
-	)
-## snapped() woudve worked here aswell but idk with the f it can only handle floats wich idk why not
