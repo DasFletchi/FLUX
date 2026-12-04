@@ -13,6 +13,9 @@ extends Node3D
 var space: RID #RID stands for Resource ID, and is a low-level handle to a resource in Godot. In this case, it's used to reference the physics space of the world.
 var shared_shape: RID
 
+var terrain: VoxelTerrain
+var voxel_tool: VoxelTool
+
 # In low-level Godot, I need these just like other variables to pass into functions and do stuff with them.
 # HOWEVER, 'shared_shape' is not the box shape information itself, but only points to it,
 # because there is only one central physics server. Imagine it like in a club you get your ID for the jacket and then you can tell
@@ -32,6 +35,15 @@ var block_materials_in_int = {
 	5: preload("res://scenes/blocks/materials/loam.tres"),
 	6: preload("res://scenes/blocks/materials/oak.tres"),
 }
+
+
+func _ready() -> void:
+	space = world.get_world_3d().space
+	shared_shape = PhysicsServer3D.box_shape_create()
+	PhysicsServer3D.shape_set_data(shared_shape, block_size * 0.5) #we need the * 0.5 because the low level Godot uses half extends means we gotta half our values because it starts from the center
+	# This part of the game needs "hyperoptimization", it is shaving of compute if we set this one time in the ready. Instead of everytime when we're creating a new block in the spb() function
+	terrain = world.get_node("VoxelTerrain") as VoxelTerrain
+	voxel_tool = terrain.get_voxel_tool()
 
 @rpc("authority", "reliable")
 func spb(block_id: int, position: Vector3) -> void:
@@ -53,6 +65,9 @@ func spb(block_id: int, position: Vector3) -> void:
 		if not block_bodies.has(block_id):
 			block_bodies[block_id] = [] #dann machen wir dafür platz i mdict und packen da ein array rein, das array hält dann alle blöcke dieses typs
 		block_bodies[block_id].append(body) #jetzt packen wir den body in das array rein, das wir gerade gemacht haben
+		var new_velocity = VPhysics.calc_pos_master(position, Vector3.ZERO, terrain, voxel_tool)
+		if new_velocity.found:
+			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, new_velocity.velocity)
 	else:
 		print("[MULTI MESH MANAGER] Creating new MultiMeshInstance for block ID: ", block_id)
 		_spawn_new_mmi(block_id)
@@ -108,8 +123,8 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 				print("[MULTI MESH MANAGER] Block at index ", index, " for block ID ", block_id, " is not moving. Snapping to voxel grid.")
 
 				# Sort out stuff
-				var terrain = world.get_node("VoxelTerrain") as VoxelTerrain
 				var voxel_pos = Vector3i(terrain.to_local(body_transform.origin).floor())
+				terrain.get_voxel_tool().set_voxel(voxel_pos, block_id)
 				block_birth_date.erase(bodies[index])
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
 				bodies.remove_at(index) # Remove the body from the array
@@ -117,8 +132,6 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 				if multiplayer.is_server():
 					Net.server_function("change_block_forwarder", [voxel_pos, block_id])
 
-func _ready() -> void:
-	space = world.get_world_3d().space
-	shared_shape = PhysicsServer3D.box_shape_create()
-	PhysicsServer3D.shape_set_data(shared_shape, block_size * 0.5) #we need the * 0.5 because the low level Godot uses half extends means we gotta half our values because it starts from the center
-	# This part of the game needs "hyperoptimization", it is shaving of compute if we set this one time in the ready. Instead of everytime when we're creating a new block in the spb() function
+@rpc("authority", "reliable")
+func _spb_on_client(block_id: int, position: Vector3) -> void:
+	spb(block_id, position)
