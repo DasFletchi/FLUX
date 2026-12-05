@@ -26,6 +26,7 @@ var voxel_tool: VoxelTool
 var active_multimeshes: Dictionary = {}
 var block_bodies: Dictionary = {}
 var block_birth_date: Dictionary = {}
+var block_flight_data: Dictionary = {}
 
 var block_materials_in_int = {
 	1: preload("res://scenes/blocks/materials/grass.tres"),
@@ -68,6 +69,12 @@ func spb(block_id: int, position: Vector3) -> void:
 		var new_velocity = VPhysics.calc_pos_master(position, Vector3.ZERO, terrain, voxel_tool)
 		if new_velocity.found:
 			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, new_velocity.velocity)
+			block_flight_data[body] = {
+				"start_pos": position,
+				"velocity": new_velocity.velocity,
+				"elapsed": 0.0,
+				"target_pos": new_velocity.target_pos,
+			}
 	else:
 		print("[MULTI MESH MANAGER] Creating new MultiMeshInstance for block ID: ", block_id)
 		_spawn_new_mmi(block_id)
@@ -111,6 +118,26 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 		# Beim RÜCKWÄRTS zählen (2 -> 1 -> 0) löscht man von hinten: Vorne verschiebt sich nichts, niemand wird übersprungen und nix crasht!
 		for index in range(bodies.size() - 1, -1, -1):
 			var body_transform = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM)
+
+			if block_flight_data.has(bodies[index]):
+				var data = block_flight_data[bodies[index]]
+				data["elapsed"] += delta #just like a cheaper stopwatch
+				var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+				VPhysics.homing_misflight_handler(body_transform.origin, real_vel, terrain, voxel_tool, data)
+				match data["action"]:
+					"reaim":
+						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, data.velocity)
+						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+					"land":
+						# Stop horizontal drift & spin so it settles cleanly onto the target voxel
+						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3(0.0, minf(real_vel.y, 0.0), 0.0))
+						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+						body_transform = Transform3D(Basis(), Vector3(data.target_pos.x, body_transform.origin.y, data.target_pos.z))
+						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
+						block_flight_data.erase(bodies[index])
+					"stop_tracking":
+						block_flight_data.erase(bodies[index])
+
 			mmi2.multimesh.set_instance_transform(index, body_transform)
 			# Godot's PhysicsServer3D doesn't have separate functions like 'body_is_sleeping()' or 'body_get_position()', because the devs were lazy (ofc).
 			# Instead, it uses one universal query function: 'body_get_state(who, what_to_check)'.
@@ -124,13 +151,15 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 
 				# Sort out stuff
 				var voxel_pos = Vector3i(terrain.to_local(body_transform.origin).floor())
-				terrain.get_voxel_tool().set_voxel(voxel_pos, block_id)
 				block_birth_date.erase(bodies[index])
+				block_flight_data.erase(bodies[index])
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
 				bodies.remove_at(index) # Remove the body from the array
 				mmi2.multimesh.visible_instance_count -= 1 # Decrease the visible instance count
 				if multiplayer.is_server():
-					Net.server_function("change_block_forwarder", [voxel_pos, block_id])
+					Net.server_function("change_block_forwarder", [voxel_pos, block_id]) #voxelterrain as a host shares it's progress/deletions with every client
+
+
 
 @rpc("authority", "reliable")
 func _spb_on_client(block_id: int, position: Vector3) -> void:
