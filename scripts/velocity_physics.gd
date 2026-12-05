@@ -8,6 +8,7 @@ static var max_step: float = 0.25
 static var last_free_position
 static var safe_speed_min: float = 1.
 static var last_free_time: float = 0.0
+static var homing_missflight_tolerance: float = 0.3
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -78,5 +79,25 @@ static func voxel_to_real(voxel_pos: Vector3i, terrain: VoxelTerrain, voxel_tool
 	return real_pos
 
 
-static func homing_misflight_handler():
-	pass
+static func homing_misflight_handler(pos: Vector3, velocity: Vector3, terrain: VoxelTerrain, voxel_tool: VoxelTool, data: Dictionary) -> Dictionary:
+	data["action"] = "none"
+	var expected_pos = calc_pos(data.start_pos, data.velocity, data.elapsed)
+	if pos.distance_to(expected_pos) > homing_missflight_tolerance:
+		var target_voxel = real_to_voxel(data.target_pos, terrain, voxel_tool)
+		var has_floor = voxel_tool.get_voxel(target_voxel + Vector3i.DOWN) != 0
+		if pos.distance_to(data.target_pos) < 0.35 and has_floor:
+			data["action"] = "land"
+			return data
+
+		print("[VPHYSICS] Homing misflight detected! Adjusting velocity.")
+		var new_velocity = calc_pos_master(pos, velocity, terrain, voxel_tool)
+		if new_velocity.found:
+			data.start_pos = pos
+			data.velocity = new_velocity.velocity
+			data.target_pos = new_velocity.target_pos
+			data.elapsed = 0.0
+			data["action"] = "reaim"
+		else:
+			print("[VPHYSICS] No valid trajectory found during homing misflight adjustment.")
+			data["action"] = "stop_tracking"
+	return data
