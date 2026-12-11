@@ -2,13 +2,13 @@
 
 [ext_resource type="VoxelGeneratorScript" uid="uid://b3upxh7ujica6" path="res://WorldGen/Bifrost pre-alpha/scripts/bifrost_pre-alpha.tres" id="1_4mrxx"]
 [ext_resource type="Script" uid="uid://caj8jq3r7iggy" path="res://scripts/world.gd" id="1_7r4gi"]
-[ext_resource type="Material" path="res://scenes/blocks/materials/grass.tres" id="1_grass"]
-[ext_resource type="Material" path="res://scenes/blocks/materials/dirt.tres" id="2_dirt"]
+[ext_resource type="Material" uid="uid://blg88giu57rj1" path="res://scenes/blocks/materials/grass.tres" id="1_grass"]
+[ext_resource type="Material" uid="uid://brlx8ro7c6egq" path="res://scenes/blocks/materials/dirt.tres" id="2_dirt"]
 [ext_resource type="PackedScene" uid="uid://bjx5b7kd2kx74" path="res://scenes/player.tscn" id="2_rwgxs"]
 [ext_resource type="Material" uid="uid://bstone001mat0" path="res://scenes/blocks/materials/stone.tres" id="3_stone"]
-[ext_resource type="Material" path="res://scenes/blocks/materials/sandstone.tres" id="4_sandstone"]
-[ext_resource type="Material" path="res://scenes/blocks/materials/loam.tres" id="5_loam"]
-[ext_resource type="Material" path="res://scenes/blocks/materials/oak.tres" id="6_oak"]
+[ext_resource type="Material" uid="uid://ck510vaxh81q7" path="res://scenes/blocks/materials/sandstone.tres" id="4_sandstone"]
+[ext_resource type="Material" uid="uid://dhoofks0hsneb" path="res://scenes/blocks/materials/loam.tres" id="5_loam"]
+[ext_resource type="Material" uid="uid://1s23i2u2fxyt" path="res://scenes/blocks/materials/oak.tres" id="6_oak"]
 [ext_resource type="PackedScene" uid="uid://c0ahgyeoaoo0n" path="res://scenes/multi_mesh_manager.tscn" id="10_w7kh3"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_nnsk1"]

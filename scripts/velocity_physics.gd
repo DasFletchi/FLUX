@@ -9,6 +9,7 @@ static var last_free_position
 static var safe_speed_min: float = 1.
 static var last_free_time: float = 0.0
 static var homing_missflight_tolerance: float = 0.3
+static var dt: float = 1.0 / float(ProjectSettings.get_setting("physics/common/physics_ticks_per_second"))
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -28,12 +29,9 @@ static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: V
 	last_free_time = 0.0 #just to be clean at every new run :3, its not hard and may or may not be fixing a bug idk tbf
 	last_free_position = starting_pos #just to avoid null/nil errors would be annoying woudnt it
 	while max_time > t and is_air == true:
+		t = t + dt #make t delta so it adds up with Godot's Jolt
 		var current_speed = (velocity + gravity_vector * t).length() #you always do times the time not add the time
 		#A Vector3 is 3 numbers. .lenght() makes it one number, our speed
-		var safe_speed = maxf(current_speed, safe_speed_min) #maxf just chooses the bigger float
-		var step_time = max_step / safe_speed
-		step_time = clamp(step_time, 0.001, 0.1) #we dont want it to be too small or too big, so we clamp it between 0.001 and 0.1, so our simulation stays fairly accurate and not eating the CPU
-		t = step_time + t
 		future_position = calc_pos(starting_pos, velocity, t)
 		is_air = calc_pos_checker(future_position, terrain, voxel_tool, t)
 	if is_air == false:
@@ -42,7 +40,7 @@ static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: V
 		if last_free_time > 0.0:
 			var new_velocity_compounded = (
 				final_real_position - starting_pos
-				- 0.5 * gravity_vector * last_free_time * last_free_time
+				- 0.5 * gravity_vector * last_free_time * (last_free_time + dt)
 				#now the thing under the bruchstrich (sorry for german :sob:)
 				#/ last_free_time we cant do that just yet because godot calcucates addition and subtraction precedence
 			)
@@ -54,7 +52,7 @@ static func calc_pos(starting_pos: Vector3, velocity: Vector3, time: float):
 	var future_position = (
 		starting_pos
 		+ velocity * time
-		+ 0.5 * gravity_vector * time * time
+		+ 0.5 * gravity_vector * time * (time + dt)
 	)
 	#hätte ich auch hier als one liner schreiben könne aber so ist es leserlicher macht keinen unterschied ausser für dich der das hieer grade liest
 	return future_position
