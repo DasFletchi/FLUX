@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://1s23i2u2fxyt"]
 
 [resource]
 vertex_color_use_as_albedo = true
