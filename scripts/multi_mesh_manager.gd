@@ -8,6 +8,7 @@ extends Node3D
 @export var mmi_plus: int = 5000
 @export var sleep_tolerancy_ms: int = 500
 @export var simulation_distance: int = 250
+@export var VOXEL_LINEAR_DAMP = 0
 @onready var world: Node3D = $".."
 
 var space: RID #RID stands for Resource ID, and is a low-level handle to a resource in Godot. In this case, it's used to reference the physics space of the world.
@@ -58,6 +59,9 @@ func spb(block_id: int, position: Vector3) -> void:
 		var body: RID = PhysicsServer3D.body_create() #just the new object we will configure now we coudve named it anything else, it irrelevant its just a name
 		PhysicsServer3D.body_add_shape(body, shared_shape)
 		PhysicsServer3D.body_set_space(body, space)
+		PhysicsServer3D.body_set_parameters(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP_MODE,
+			PhysicsServer3D.BODY_DAMP_MODE_REPLACE)
+		PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, VOXEL_LINEAR_DAMP) #DISABLE THAT STOPPID LINEAR DAMPP AHHHHHHHH
 		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_RIGID) #making this as an RID would give us no extra performance because it is litterally just a number 0 is Static 1 is Kinematic (only changeable with code) 2 is Rigid (behaviour like a rigidbodie like the name sais lol)
 		var body_transform = Transform3D(Basis(), position)
 		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
