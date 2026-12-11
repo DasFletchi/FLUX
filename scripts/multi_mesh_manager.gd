@@ -9,6 +9,11 @@ extends Node3D
 @export var sleep_tolerancy_ms: int = 500
 @export var simulation_distance: int = 250
 @export var VOXEL_LINEAR_DAMP = 0
+@export var max_lerp_distance: float = 0.75
+@export var max_lerp_base_speed: float = 1.5 #this is not how fast the block is lerping, it is how fast it may be when the lerp check hits so it really only affects the blocks that are stuck and not moving much
+@export var lerp_speed: float = 12.0
+@export var stuck_time_threshold: float = 0.2
+@export var min_lerp_age_in_ms: int = 1000
 @onready var world: Node3D = $".."
 
 var space: RID #RID stands for Resource ID, and is a low-level handle to a resource in Godot. In this case, it's used to reference the physics space of the world.
@@ -78,6 +83,9 @@ func spb(block_id: int, position: Vector3) -> void:
 				"velocity": new_velocity.velocity,
 				"elapsed": 0.0,
 				"target_pos": new_velocity.target_pos,
+				"stuck_time": 0.0,
+				"is_lerping": false,
+				"lerp_progress": 0.0,
 			}
 	else:
 		print("[MULTI MESH MANAGER] Creating new MultiMeshInstance for block ID: ", block_id)
@@ -122,25 +130,44 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 		# Beim RÜCKWÄRTS zählen (2 -> 1 -> 0) löscht man von hinten: Vorne verschiebt sich nichts, niemand wird übersprungen und nix crasht!
 		for index in range(bodies.size() - 1, -1, -1):
 			var body_transform = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM)
-
+			var ready_to_snap: bool = false
+			var age_in_ms = Time.get_ticks_msec() - block_birth_date[bodies[index]] #grabs the correct birth date from our dict's up here cuz of scope thingy (i need it for the lerp thingy)
 			if block_flight_data.has(bodies[index]):
 				var data = block_flight_data[bodies[index]]
-				var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
-				VPhysics.homing_misflight_handler(body_transform.origin, real_vel, terrain, voxel_tool, data)
-				match data["action"]:
-					"reaim":
-						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, data.velocity)
-						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-					"land":
-						# Stop horizontal drift & spin so it settles cleanly onto the target voxel
-						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3(0.0, minf(real_vel.y, 0.0), 0.0))
-						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-						body_transform = Transform3D(Basis(), Vector3(data.target_pos.x, body_transform.origin.y, data.target_pos.z))
-						PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
-						block_flight_data.erase(bodies[index])
-					"stop_tracking":
-						block_flight_data.erase(bodies[index])
-				data["elapsed"] += delta #just like a cheaper stopwatch (down here becuz we first need to let physcs process do its things, or else we will get outdated parameters)
+				if data["is_lerping"]:
+					data["lerp_progress"] = minf(data["lerp_progress"] + delta * lerp_speed, 1.0)
+					body_transform = data["lerp_start"].interpolate_with(Transform3D(Basis(), data["target_pos"]), data["lerp_progress"])
+					PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
+					if data["lerp_progress"] >= 1.0:
+						ready_to_snap = true
+				else:
+					var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+					VPhysics.homing_misflight_handler(body_transform.origin, real_vel, terrain, voxel_tool, data)
+					match data["action"]:
+						"reaim":
+							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, data.velocity)
+							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+						"land":
+							# Stop horizontal drift & spin so it settles cleanly onto the target voxel
+							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3(0.0, minf(real_vel.y, 0.0), 0.0))
+							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+							body_transform = Transform3D(Basis(), Vector3(data.target_pos.x, body_transform.origin.y, data.target_pos.z))
+							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
+							block_flight_data.erase(bodies[index])
+						"stop_tracking":
+							block_flight_data.erase(bodies[index])
+					data["elapsed"] += delta #just like a cheaper stopwatch (down here becuz we first need to let physcs process do its things, or else we will get outdated parameters)
+					if block_flight_data.has(bodies[index]):
+						if real_vel.length() < max_lerp_base_speed and age_in_ms > min_lerp_age_in_ms: #body_transform.origin.distance_to(data.target_pos) < max_lerp_distance and
+							data["stuck_time"] += delta
+							if data["stuck_time"] >= stuck_time_threshold:
+								data["is_lerping"] = true
+								data["lerp_start"] = body_transform
+								data["lerp_progress"] = 0.0
+								PhysicsServer3D.body_set_mode(bodies[index], PhysicsServer3D.BODY_MODE_KINEMATIC)
+								PhysicsServer3D.body_set_collision_mask(bodies[index], 0)
+						else:
+							data["stuck_time"] = 0.0
 
 			mmi2.multimesh.set_instance_transform(index, body_transform)
 			# Godot's PhysicsServer3D doesn't have separate functions like 'body_is_sleeping()' or 'body_get_position()', because the devs were lazy (ofc).
@@ -148,13 +175,14 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 			# 1st param: Which physics body (bodies[index])
 			# 2nd param: What state to check (e.g. BODY_STATE_TRANSFORM or BODY_STATE_SLEEPING)
 			var sleeping = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_SLEEPING)
-			var age_in_ms = Time.get_ticks_msec() - block_birth_date[bodies[index]] #grabs the correct birth date from our dict's
+			var is_sleeping_ready: bool = age_in_ms > sleep_tolerancy_ms and sleeping and not block_flight_data.get(bodies[index], {}).get("is_lerping", false)
 
-			if age_in_ms > sleep_tolerancy_ms and sleeping: #sleeping means Vector3.ZERO, just in a low level PhysicsServer3D Language
+			if is_sleeping_ready or ready_to_snap: #sleeping means Vector3.ZERO, just in a low level PhysicsServer3D Language
 				print("[MULTI MESH MANAGER] Block at index ", index, " for block ID ", block_id, " is not moving. Snapping to voxel grid.")
 
 				# Sort out stuff
-				var voxel_pos = Vector3i(terrain.to_local(body_transform.origin).floor())
+				var snap_pos: Vector3 = block_flight_data[bodies[index]]["target_pos"] if ready_to_snap else body_transform.origin
+				var voxel_pos = Vector3i(terrain.to_local(snap_pos).floor())
 				block_birth_date.erase(bodies[index])
 				block_flight_data.erase(bodies[index])
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
@@ -162,7 +190,6 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 				mmi2.multimesh.visible_instance_count -= 1 # Decrease the visible instance count
 				if multiplayer.is_server():
 					Net.server_function("change_block_forwarder", [voxel_pos, block_id]) #voxelterrain as a host shares it's progress/deletions with every client
-
 
 
 @rpc("authority", "reliable")

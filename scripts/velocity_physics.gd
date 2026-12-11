@@ -37,7 +37,7 @@ static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: V
 	if is_air == false:
 		var final_voxel_position = real_to_voxel(last_free_position, terrain, voxel_tool)
 		var final_real_position = voxel_to_real(final_voxel_position, terrain, voxel_tool)
-		if last_free_time > 0.0:
+		if last_free_time > dt:
 			var new_velocity_compounded = (
 				final_real_position - starting_pos
 				- 0.5 * gravity_vector * last_free_time * (last_free_time + dt)
@@ -58,8 +58,20 @@ static func calc_pos(starting_pos: Vector3, velocity: Vector3, time: float):
 	return future_position
 
 static func calc_pos_checker(future_position: Vector3, terrain: VoxelTerrain, voxel_tool: VoxelTool, t: float):
-	var voxel_pos = Vector3i(terrain.to_local(future_position).floor()) #das wandelt wie voxel pos aus dem rechner in die VoxelBuffer grössenordnung um. das .floor() rundet die zahl, aber in geiler.
-	var is_air = voxel_tool.get_voxel(voxel_pos) == 0 #das gibt ein ja nein zurück
+	var half_extent: Vector3 = terrain.scale * 0.48 # Echte Würfel-Hälfte (leicht eingerückt, damit exakte Kanten nicht am Schacht anschlagen)
+	var is_air: bool = true
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var corner = future_position + Vector3(sx * half_extent.x, sy * half_extent.y, sz * half_extent.z)
+				var voxel_pos = Vector3i(terrain.to_local(corner).floor()) #das wandelt wie voxel pos aus dem rechner in die VoxelBuffer grössenordnung um. das .floor() rundet die zahl, aber in geiler.
+				if voxel_tool.get_voxel(voxel_pos) != 0: #das gibt ein ja nein zurück
+					is_air = false
+					break
+			if not is_air:
+				break
+		if not is_air:
+			break
 	if is_air == true:
 		last_free_position = future_position
 		last_free_time = t
