@@ -9,6 +9,9 @@ extends Node3D
 @export var sleep_tolerancy_ms: int = 500
 @export var simulation_distance: int = 250
 @export var VOXEL_LINEAR_DAMP = 0
+@export var actual_block_size: float = 0.495
+@export var block_phys_friction: float = 0.8
+@export var block_phys_bounce: float = 0.0
 @onready var world: Node3D = $".."
 
 var space: RID #RID stands for Resource ID, and is a low-level handle to a resource in Godot. In this case, it's used to reference the physics space of the world.
@@ -42,7 +45,7 @@ var block_materials_in_int = {
 func _ready() -> void:
 	space = world.get_world_3d().space
 	shared_shape = PhysicsServer3D.box_shape_create()
-	PhysicsServer3D.shape_set_data(shared_shape, block_size * 0.5) #we need the * 0.5 because the low level Godot uses half extends means we gotta half our values because it starts from the center
+	PhysicsServer3D.shape_set_data(shared_shape, block_size * actual_block_size)
 	# This part of the game needs "hyperoptimization", it is shaving of compute if we set this one time in the ready. Instead of everytime when we're creating a new block in the spb() function
 	terrain = world.get_node("VoxelTerrain") as VoxelTerrain
 	voxel_tool = terrain.get_voxel_tool()
@@ -62,6 +65,8 @@ func spb(block_id: int, position: Vector3) -> void:
 		PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP_MODE,
 			PhysicsServer3D.BODY_DAMP_MODE_REPLACE)
 		PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, VOXEL_LINEAR_DAMP) #DISABLE THAT STOPPID LINEAR DAMPP AHHHHHHHH
+		PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_BOUNCE, block_phys_bounce)
+		PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_FRICTION, block_phys_friction)
 		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_RIGID) #making this as an RID would give us no extra performance because it is litterally just a number 0 is Static 1 is Kinematic (only changeable with code) 2 is Rigid (behaviour like a rigidbodie like the name sais lol)
 		var body_transform = Transform3D(Basis(), position)
 		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, body_transform)
@@ -179,3 +184,8 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 @rpc("authority", "reliable")
 func _spb_on_client(block_id: int, position: Vector3) -> void:
 	spb(block_id, position)
+
+
+func _exit_tree() -> void: #to avoid RID leaks, we just kill the RID thingy when a thingy exits the tree
+	if shared_shape.is_valid():
+		PhysicsServer3D.free_rid(shared_shape)

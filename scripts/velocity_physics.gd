@@ -9,6 +9,10 @@ static var last_free_position
 static var safe_speed_min: float = 1.
 static var last_free_time: float = 0.0
 static var homing_missflight_tolerance: float = 0.3
+static var min_homing_flight_time: float = 0.15
+static var fancy_spin: bool = true
+static var spin_speed: float = 10
+static var spin_tolerancy: float = 0.3
 static var dt: float = 1.0 / float(ProjectSettings.get_setting("physics/common/physics_ticks_per_second"))
 
 # Called when the node enters the scene tree for the first time.
@@ -37,7 +41,7 @@ static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: V
 	if is_air == false:
 		var final_voxel_position = real_to_voxel(last_free_position, terrain, voxel_tool)
 		var final_real_position = voxel_to_real(final_voxel_position, terrain, voxel_tool)
-		if last_free_time > dt and voxel_tool.get_voxel(final_voxel_position + Vector3i.DOWN) != 0:
+		if last_free_time >= min_homing_flight_time and voxel_tool.get_voxel(final_voxel_position + Vector3i.DOWN) != 0:
 			var new_velocity_compounded = (
 				final_real_position - starting_pos
 				- 0.5 * gravity_vector * last_free_time * (last_free_time + dt)
@@ -87,3 +91,45 @@ static func real_to_voxel(future_position: Vector3, terrain: VoxelTerrain, voxel
 static func voxel_to_real(voxel_pos: Vector3i, terrain: VoxelTerrain, voxel_tool: VoxelTool):
 	var real_pos = terrain.to_global(Vector3(voxel_pos) + Vector3(0.5, 0.5, 0.5)) #in that bracket, every voxel is still 1³
 	return real_pos
+
+#TODO MAKE THAT ONLY THE CORRECT SIDE FACES UPWARDS (save for when adding textures to each block, switching it on or off with an export var would be cool aswell)
+static func _nearest_axis(arrow: Vector3) -> Vector3:
+	if absf(arrow.x) >= absf(arrow.y) and absf(arrow.x) >= absf(arrow.z): #absf means absolute float wich makes just any number a positive float
+		return Vector3(sign(arrow.x), 0, 0) #sign function just looks the number if the number has a - then it replaced that number with a -1 if the number has a + in front of it it replaced the number with a +1 (OUR NEW ARROWS)
+	if absf(arrow.y) >= absf(arrow.x) and absf(arrow.y) >= absf(arrow.z):
+		return Vector3(0, sign(arrow.y), 0)
+	if absf(arrow.z) >= absf(arrow.x) and absf(arrow.z) >= absf(arrow.y):
+		return Vector3(0, 0, sign(arrow.z))
+	return Vector3.UP #this should never happen but just in case it does, we return a up vector so the game doesnt crash, just in case putting a zero there would be faulty aswell
+
+
+
+static func align_angular_velocity(current_basis: Basis, fancy_spin: bool = true) -> Vector3:
+	#1 only in special cases when the thingy lies cracky and doesnt just use a fixed Vector.UP (so a fancy spin)
+	if fancy_spin and current_basis.y.dot(Vector3.UP) <= spin_tolerancy:
+		var upright_spin = current_basis.y.cross(Vector3.UP)
+		if upright_spin.length() < 0.1:
+			upright_spin = current_basis.x # bei genau 180 Grad einmal seitlich anschubsen
+		return upright_spin * spin_speed
+	#2. Where should the top point?
+	var target_up: Vector3
+	if fancy_spin:
+		target_up = Vector3.UP #always look up
+	else:
+		pass #i dont give a fuck about this shit i just want it to work idc if it crashed it will just always look tf up grrrrrr
+
+	#3 where should the right side go
+	var block_side = current_basis.x #just an arrow pointing out, used for aligining the rotation and is not affected by gravity
+	block_side.y = 0
+	var target_right = _nearest_axis(block_side)
+	if target_right == Vector3.ZERO:
+		target_right = Vector3.RIGHT #just another backup
+
+	#4 missing 3rd side and spin everything
+	var target_forward = target_up.cross(target_right)
+	var spinn_needed: Vector3 = (
+		current_basis.x.cross(target_right) # how much we need to spin to reach our target right, which is a 0 or an 1 (cross calculates how much we gotta spin :3 its ez lol)
+		+ current_basis.y.cross(target_up)
+		+ current_basis.z.cross(target_forward)
+	)
+	return spinn_needed * (spin_speed * 0.5) # times 0.5 so we can get the average :3
