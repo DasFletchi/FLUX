@@ -166,6 +166,10 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 								data["lerp_progress"] = 0.0
 								PhysicsServer3D.body_set_mode(bodies[index], PhysicsServer3D.BODY_MODE_KINEMATIC)
 								PhysicsServer3D.body_set_collision_mask(bodies[index], 0)
+								var target_voxel  = _find_free_voxel_above(VPhysics.real_to_voxel(data["target_pos"], terrain, voxel_tool), bodies[index])
+								data["target_pos"] = VPhysics.voxel_to_real(target_voxel, terrain, voxel_tool)
+
+  
 						else:
 							data["stuck_time"] = 0.0
 
@@ -178,11 +182,24 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 			var is_sleeping_ready: bool = age_in_ms > sleep_tolerancy_ms and sleeping and not block_flight_data.get(bodies[index], {}).get("is_lerping", false)
 
 			if is_sleeping_ready or ready_to_snap: #sleeping means Vector3.ZERO, just in a low level PhysicsServer3D Language
+				var snap_pos: Vector3 = block_flight_data[bodies[index]]["target_pos"] if ready_to_snap else body_transform.origin
+				var raw_voxel := Vector3i(terrain.to_local(snap_pos).floor())
+				var voxel_pos := _find_free_voxel_above(raw_voxel, bodies[index])
+				if not ready_to_snap and voxel_pos.y < raw_voxel.y:
+					# Block hat in der Luft über einem Loch geschlafen -> weich ins echte Boden-Voxel runterlerpen
+					PhysicsServer3D.body_set_mode(bodies[index], PhysicsServer3D.BODY_MODE_KINEMATIC)
+					PhysicsServer3D.body_set_collision_mask(bodies[index], 0)
+					block_flight_data[bodies[index]] = {
+						"target_pos": VPhysics.voxel_to_real(voxel_pos, terrain, voxel_tool),
+						"is_lerping": true,
+						"lerp_start": body_transform,
+						"lerp_progress": 0.0,
+					}
+					continue
+
 				print("[MULTI MESH MANAGER] Block at index ", index, " for block ID ", block_id, " is not moving. Snapping to voxel grid.")
 
 				# Sort out stuff
-				var snap_pos: Vector3 = block_flight_data[bodies[index]]["target_pos"] if ready_to_snap else body_transform.origin
-				var voxel_pos = Vector3i(terrain.to_local(snap_pos).floor())
 				block_birth_date.erase(bodies[index])
 				block_flight_data.erase(bodies[index])
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
@@ -195,3 +212,25 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 @rpc("authority", "reliable")
 func _spb_on_client(block_id: int, position: Vector3) -> void:
 	spb(block_id, position)
+
+
+func _is_voxel_occupied(voxel_pos: Vector3i, self_body: RID) -> bool:
+	if voxel_tool.get_voxel(voxel_pos) != 0:
+		return true
+	for other_body in block_flight_data:
+		if other_body != self_body and block_flight_data[other_body]["is_lerping"]:
+			if VPhysics.real_to_voxel(block_flight_data[other_body]["target_pos"], terrain, voxel_tool) == voxel_pos:
+				return true
+	return false
+
+
+func _find_free_voxel_above(voxel_pos: Vector3i, self_body: RID) -> Vector3i:
+	var down_steps := 0
+	while voxel_tool.get_voxel(voxel_pos) == 0 and not _is_voxel_occupied(voxel_pos + Vector3i.DOWN, self_body) and down_steps < 64:
+		voxel_pos.y -= 1
+		down_steps += 1
+	var steps := 0
+	while _is_voxel_occupied(voxel_pos, self_body) and steps < 64:
+		voxel_pos.y += 1
+		steps += 1
+	return voxel_pos
