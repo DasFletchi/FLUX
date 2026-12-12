@@ -37,7 +37,7 @@ static func calc_pos_master(starting_pos: Vector3, velocity: Vector3, terrain: V
 	if is_air == false:
 		var final_voxel_position = real_to_voxel(last_free_position, terrain, voxel_tool)
 		var final_real_position = voxel_to_real(final_voxel_position, terrain, voxel_tool)
-		if last_free_time > dt:
+		if last_free_time > dt and voxel_tool.get_voxel(final_voxel_position + Vector3i.DOWN) != 0:
 			var new_velocity_compounded = (
 				final_real_position - starting_pos
 				- 0.5 * gravity_vector * last_free_time * (last_free_time + dt)

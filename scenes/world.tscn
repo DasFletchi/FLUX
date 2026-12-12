@@ -122,6 +122,7 @@ _spawnable_scenes = PackedStringArray("uid://bjx5b7kd2kx74")
 spawn_path = NodePath("..")
 
 [node name="MultiMeshManager" parent="." unique_id=219555834 instance=ExtResource("10_w7kh3")]
+lerp_speed = 6.0
 
 [connection signal="pressed" from="CanvasLayer/VBoxContainer/HOST" to="." method="_on_host_pressed"]
 [connection signal="pressed" from="CanvasLayer/VBoxContainer/JOIN" to="." method="_on_join_pressed"]
