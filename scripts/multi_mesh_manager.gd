@@ -11,7 +11,22 @@ extends Node3D
 @export var VOXEL_LINEAR_DAMP = 0
 @export var actual_block_size: float = 0.495
 @export var block_phys_friction: float = 0.8
+@export var slippy_block_phys_friction: float = 0.05
 @export var block_phys_bounce: float = 0.0
+@export var max_phys_block_age_ms: int = 4000
+@export var max_steps: int = 64
+@export var slippy_max_2D_speed: float = 0.7
+@export var slippy_max_position_error: float = 0.02
+@export var slippy_max_proposed_angle_offset: float = 0.4
+@export var slippy_min_speed: float = 0.15
+@export var wedged_min_age_ms: int = 200
+@export var wedged_max_vel: float = 0.35
+@export var wedged_min_angle: float = 0.4
+@export var wedged_jump_energy: float = 0.9
+@export var wedged_speed_multiplier: float = 8.0
+@export var wedged_speed_cap_lenght: float = 1.5
+@export var slippy_blend_speed: float = 12.0
+@export var air_align_blend_speed: float = 8.0
 @onready var world: Node3D = $".."
 
 var space: RID #RID stands for Resource ID, and is a low-level handle to a resource in Godot. In this case, it's used to reference the physics space of the world.
@@ -127,28 +142,72 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 		# Beim RÜCKWÄRTS zählen (2 -> 1 -> 0) löscht man von hinten: Vorne verschiebt sich nichts, niemand wird übersprungen und nix crasht!
 		for index in range(bodies.size() - 1, -1, -1):
 			var body_transform = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM)
+			var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+			var real_ang: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY)
+			var age_in_ms = Time.get_ticks_msec() - block_birth_date[bodies[index]] #grabs the correct birth date from our dict's
+			var voxel_pos  := Vector3i(terrain.to_local(body_transform.origin).floor())
+			var steps := 0
+			while voxel_tool.get_voxel(voxel_pos) != 0 and steps < max_steps:
+				voxel_pos.y += 1
+				steps += 1
+			var align_ang: Vector3 = VPhysics.align_angular_velocity(body_transform.basis)
+			var expected_pos = body_transform.origin
 			if block_flight_data.has(bodies[index]):
 				var data = block_flight_data[bodies[index]]
-				var expected_pos = VPhysics.calc_pos(data["start_pos"], data["velocity"], data["elapsed"])
+				expected_pos = VPhysics.calc_pos(data["start_pos"], data["velocity"], data["elapsed"])
+			if (
+				absf(real_vel.y) < 0.4 #wenn y movement sehr lahm ist
+				and (
+					not block_flight_data.has(bodies[index]) #entweder hat er keine flight data mehr
+					or voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) != 0 #oder unter dem voxel ist ein richtiger block
+					or (
+						age_in_ms > 150 #oder wenn älter als 150ms
+						and body_transform.origin.distance_to(expected_pos) > 0.04 #und weiter als 4 centimeter von der expected position weg ist
+					)
+				)
+			):
+				block_flight_data.erase(bodies[index])
+				var position_error: Vector3 = (VPhysics.voxel_to_real(voxel_pos, terrain, voxel_tool) - body_transform.origin) * Vector3(1, 0, 1) #abstand berechnen, und dabei 0 achse rausnehmen, wäre lowk schon weird wenn der blöck plötzlich wie ein helikopter wegfliegt
+				var make_block_slippy: bool = Vector2(real_vel.x, real_vel.z).length() <= slippy_max_2D_speed and not (position_error.length() < slippy_max_position_error and align_ang.length() < slippy_max_proposed_angle_offset and real_vel.length() <= slippy_min_speed)
+				if make_block_slippy == true:
+					PhysicsServer3D.body_set_param(bodies[index], PhysicsServer3D.BODY_PARAM_FRICTION, slippy_block_phys_friction)
+					var wedged: bool = age_in_ms > wedged_min_age_ms and real_vel.length() < wedged_max_vel and align_ang.length() >= wedged_min_angle and voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) == 0
+					var target_y: float = real_vel.y #just give him something to bite on if we arent wedged
+					if wedged == true: #im hungry... i want potato wedges... :(
+						print("[MULTI MESH MANAGER] Block at index ", index, " for block ID ", block_id, " is wedged.") #but lowk wedging just means the rotation is so fucked up that the voxel cant fit into a 1x1 hole
+						target_y = maxf(real_vel.y, wedged_jump_energy)
+					#goal velocity to voxel center
+					var goal_vel: Vector3 = (position_error * wedged_speed_multiplier).limit_length(wedged_speed_cap_lenght)
+					#lerping the current velocity to the goal one
+					var new_velocity: Vector3 = real_vel.lerp(goal_vel, minf(delta * slippy_blend_speed, 1.0)) #minf is like maxf but its the opposite so it just returns the smaller number, in this case it just caps the percent of how fast were moving into the direction of goal_vel
+					new_velocity.y = target_y
+					#give it to daddy physicsserver und keep it awake so it can finish its job
+					PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, new_velocity)
+					PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, real_ang.lerp(align_ang, minf(delta * slippy_blend_speed, 1.0)))
+					PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_SLEEPING, false)
+				else:
+					PhysicsServer3D.body_set_param(bodies[index], PhysicsServer3D.BODY_PARAM_FRICTION, block_phys_friction)
+
+
+			elif block_flight_data.has(bodies[index]):
+				PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, real_ang.lerp(align_ang, minf(delta * air_align_blend_speed, 1.0)))
+				var data = block_flight_data[bodies[index]]
 				if body_transform.origin.distance_to(expected_pos) > VPhysics.homing_missflight_tolerance:
-					var target_voxel = VPhysics.real_to_voxel(data["target_pos"], terrain, voxel_tool)
-					var has_floor = voxel_tool.get_voxel(target_voxel + Vector3i.DOWN) != 0
-					if body_transform.origin.distance_to(data["target_pos"]) < 0.05 and has_floor:
-						block_flight_data.erase(bodies[index])
-					else:
-						print("[MULTI MESH MANAGER] Homing misflight detected! Adjusting velocity.")
-						var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
-						var new_velocity = VPhysics.calc_pos_master(body_transform.origin, real_vel, terrain, voxel_tool)
-						if new_velocity.found:
+					print("[MULTI MESH MANAGER] Homing misflight detected! Adjusting velocity.")
+					var new_velocity = VPhysics.calc_pos_master(body_transform.origin, real_vel, terrain, voxel_tool)
+					if new_velocity.found:
+						if Vector2(real_vel.x, real_vel.z).length() > 0.25 and (real_vel.x * new_velocity.velocity.x + real_vel.z * new_velocity.velocity.z) < 0.0:
+							print("[MULTI MESH MANAGER] Keeping natural momentum (no reverse/valid trajectory).")
+							block_flight_data.erase(bodies[index])
+						else:
 							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, new_velocity.velocity)
-							PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
 							data["start_pos"] = body_transform.origin
 							data["velocity"] = new_velocity.velocity
 							data["target_pos"] = new_velocity.target_pos
 							data["elapsed"] = 0.0
-						else:
-							print("[MULTI MESH MANAGER] No valid trajectory found during homing misflight adjustment.")
-							block_flight_data.erase(bodies[index])
+					else:
+						print("[MULTI MESH MANAGER] No valid trajectory found during homing misflight adjustment.")
+						block_flight_data.erase(bodies[index])
 				data["elapsed"] += delta #just like a cheaper stopwatch (down here becuz we first need to let physcs process do its things, or else we will get outdated parameters)
 
 			mmi2.multimesh.set_instance_transform(index, body_transform)
@@ -157,15 +216,8 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 			# 1st param: Which physics body (bodies[index])
 			# 2nd param: What state to check (e.g. BODY_STATE_TRANSFORM or BODY_STATE_SLEEPING)
 			var sleeping = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_SLEEPING)
-			var age_in_ms = Time.get_ticks_msec() - block_birth_date[bodies[index]] #grabs the correct birth date from our dict's
-
-			if age_in_ms > sleep_tolerancy_ms and sleeping: #sleeping means Vector3.ZERO, just in a low level PhysicsServer3D Language
-				var voxel_pos := Vector3i(terrain.to_local(body_transform.origin).floor())
-				var steps := 0
-				while voxel_tool.get_voxel(voxel_pos) != 0 and steps < 64:
-					voxel_pos.y += 1
-					steps += 1
-				if voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) == 0:
+			if (age_in_ms > sleep_tolerancy_ms and sleeping) or (age_in_ms > max_phys_block_age_ms and real_vel.length() < 0.2): #sleeping means Vector3.ZERO, just in a low level PhysicsServer3D Language/if the block is older than 4 secs and not moving then well just force it into the voxel grid idfc im not gonna make it fancier its 2:29 AM fuck me
+				if age_in_ms <= max_phys_block_age_ms and voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) == 0:
 					PhysicsServer3D.body_set_state(bodies[index], PhysicsServer3D.BODY_STATE_SLEEPING, false)
 					continue
 

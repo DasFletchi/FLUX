@@ -126,7 +126,7 @@ static func align_angular_velocity(current_basis: Basis, fancy_spin: bool = true
 		target_right = Vector3.RIGHT #just another backup
 
 	#4 missing 3rd side and spin everything
-	var target_forward = target_up.cross(target_right)
+	var target_forward = target_right.cross(target_up)
 	var spinn_needed: Vector3 = (
 		current_basis.x.cross(target_right) # how much we need to spin to reach our target right, which is a 0 or an 1 (cross calculates how much we gotta spin :3 its ez lol)
 		+ current_basis.y.cross(target_up)
