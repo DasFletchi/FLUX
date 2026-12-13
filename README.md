@@ -16,7 +16,7 @@ You can find the current [GDD](https://docs.google.com/document/d/11Ip6rSM0H4UV5
 - [ ] **Texture Atlas / Texture Array:** Convert individual block materials to a unified texture atlas using `VoxelBlockyModelCube`'s native tile mapping (`atlas_size_in_tiles`, `tile_top`, etc.). This will merge chunk meshes into a single surface and reduce draw calls down to 1 per chunk for lower-end hardware.
 
 ### TODOs / Physics & Destruction
-- [ ] **Block Aimbot:** Steer falling blocks mid-air so they land centered inside free voxel grid slots instead of sliding on edges.
+- [x] **Block Aimbot:** Steer falling blocks mid-air so they land centered inside free voxel grid slots instead of sliding on edges.
 - [ ] **Adaptive Block Alignment & Uniform Textures (`MultiMeshManager`):** Add an export toggle in `multi_mesh_manager.gd` and implement adaptive up-axis snapping (`_nearest_axis` when forcing top-up is disabled) so blocks stop awkwardly twisting back to their original top face mid-air. Rethink block textures toward uniform all-sided materials (e.g., all-green grass blocks instead of a Minecraft-style 3-pixel top rim) so any landing orientation looks seamless.
 - [ ] **Floating Block Collapse (Flood-Fill):** Detect disconnected blocks when supports are broken and convert them into falling physics blocks.
 - [ ] **Structural Weight & Overhang Stress:** Add per-material weight and support limits so over-extended overhangs collapse.
