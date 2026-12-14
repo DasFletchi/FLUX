@@ -10,7 +10,7 @@ static var safe_speed_min: float = 1.
 static var last_free_time: float = 0.0
 static var homing_missflight_tolerance: float = 0.3
 static var min_homing_flight_time: float = 0.15
-static var fancy_spin: bool = true
+static var fancy_spin: bool = false #true meas the topside of the block will always land on the top
 static var spin_speed: float = 10
 static var spin_tolerancy: float = 0.3
 static var dt: float = 1.0 / float(ProjectSettings.get_setting("physics/common/physics_ticks_per_second"))
@@ -104,7 +104,7 @@ static func _nearest_axis(arrow: Vector3) -> Vector3:
 
 
 
-static func align_angular_velocity(current_basis: Basis, fancy_spin: bool = true) -> Vector3:
+static func align_angular_velocity(current_basis: Basis) -> Vector3:
 	#1 only in special cases when the thingy lies cracky and doesnt just use a fixed Vector.UP (so a fancy spin)
 	if fancy_spin and current_basis.y.dot(Vector3.UP) <= spin_tolerancy:
 		var upright_spin = current_basis.y.cross(Vector3.UP)
@@ -116,14 +116,18 @@ static func align_angular_velocity(current_basis: Basis, fancy_spin: bool = true
 	if fancy_spin:
 		target_up = Vector3.UP #always look up
 	else:
-		pass #i dont give a fuck about this shit i just want it to work idc if it crashed it will just always look tf up grrrrrr
+		target_up = _nearest_axis(current_basis.y) #we give him one arrow wich is 3 numbers x y and z each one has a float from 0-1 we technicly only need 2 arrows, because when the voxel is flat down the one number sais 1 aswell alrhough it isnt the correct way up because it is still straight
 
 	#3 where should the right side go
-	var block_side = current_basis.x #just an arrow pointing out, used for aligining the rotation and is not affected by gravity
-	block_side.y = 0
+	# .dot() misst die Überlappung von Nase (target_up) & Flügel (block_side),
+	# damit diese Zeile aus 2 Pfeilen einen sauberen 90°-Pfeil ohne falsche Null macht.
+	# das brauch man dafür: stell man sich vor der pilot hat mies bock auf fassrollen aber er fliegt dabei perfekt grade bei einem einzigen pfeil könnte man das nicht merken
+	# da ja der eine perfekt grade ist und somit perfekt in die mitte zeigt und somit keine veränderung zeit, packt man aber nun einen woanders rausguckenden pfeil dran  und klatschen dem
+	# zu einem haben wir die falschen null values draussen und wir wissen ganz die die basis also die rotation vom flugzeug (arme passagiere in der a380)
+	var block_side = current_basis.x #hier ist x einfach einene pfeil der woanders rausguckt damit man eben alles abdeckt
+	block_side = block_side - target_up * block_side.dot(target_up)
+
 	var target_right = _nearest_axis(block_side)
-	if target_right == Vector3.ZERO:
-		target_right = Vector3.RIGHT #just another backup
 
 	#4 missing 3rd side and spin everything
 	var target_forward = target_right.cross(target_up)
