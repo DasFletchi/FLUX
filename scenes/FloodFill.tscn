@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cs4etxb4ktp4i"]
+
+[ext_resource type="Script" uid="uid://b752gyqgr6myq" path="res://scripts/flood_fill.gd" id="1_qw81p"]
+
+[node name="FloodFill" type="Node" unique_id=1759053646]
+script = ExtResource("1_qw81p")
