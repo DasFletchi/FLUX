@@ -57,7 +57,7 @@ func six_fill(voxel_pos):
 func _process(delta: float) -> void:
 	budget = 0
 	#this is the "fill worker" wich is completely automatic :3
-	while steps <= max_steps and queue.size() > 0 and budget <= budget_per_frame:
+	while steps <= max_steps and queue.size() > 0 and budget < budget_per_frame:
 		var next_pos = queue.pop_back() #we pop the last entry in the array so the whole tower doesnt collapse and crash (DAWG I CAN DO SHIT MYSELF WITHOUT ANTIGRAVITY techin me everything THIS IS SOOO FUNNNNNNNN)
 		budget += 1
 		six_fill(next_pos)
