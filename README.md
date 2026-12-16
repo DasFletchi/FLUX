@@ -19,7 +19,7 @@ You can find the current [GDD](https://docs.google.com/document/d/11Ip6rSM0H4UV5
 - [x] **Block Aimbot:** Steer falling blocks mid-air so they land centered inside free voxel grid slots instead of sliding on edges.
 - [x] **Adaptive Block Alignment (`VPhysics`):** Implemented adaptive up-axis snapping (`fancy_spin = false`, `_nearest_axis(current_basis.y)`, and `.dot()`-based `target_right` projection in `velocity_physics.gd`) so blocks settle onto whichever face is closest instead of twisting back to their original top face.
 - [ ] **Uniform Block Textures:** Rethink block textures toward uniform all-sided materials (e.g., all-green grass blocks instead of a Minecraft-style 3-pixel top rim) so any landing orientation looks seamless.
-- [ ] **Floating Block Collapse (Flood-Fill):** Detect disconnected blocks when supports are broken and convert them into falling physics blocks.
+- [x] **Floating Block Collapse (Flood-Fill):** Detect disconnected blocks when supports are broken and convert them into falling physics blocks.
 - [ ] **Structural Weight & Overhang Stress:** Add per-material weight and support limits so over-extended overhangs collapse.
 - [ ] ~~**Combined Falling Chunks:** Simulate disconnected multi-block structures as single rotating/tilting compound rigid bodies.~~ *(Deferred — out of scope for now due to dynamic meshing, center-of-mass, grid-resnap, and multiplayer cluster sync complexity.)*
 
