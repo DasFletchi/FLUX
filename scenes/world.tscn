@@ -9,6 +9,7 @@
 [ext_resource type="Material" uid="uid://ck510vaxh81q7" path="res://scenes/blocks/materials/sandstone.tres" id="4_sandstone"]
 [ext_resource type="Material" uid="uid://dhoofks0hsneb" path="res://scenes/blocks/materials/loam.tres" id="5_loam"]
 [ext_resource type="Material" uid="uid://1s23i2u2fxyt" path="res://scenes/blocks/materials/oak.tres" id="6_oak"]
+[ext_resource type="Material" uid="uid://c75keiw8c43bm" path="res://scenes/blocks/materials/black.tres" id="7_bedrock"]
 [ext_resource type="PackedScene" uid="uid://c0ahgyeoaoo0n" path="res://scenes/multi_mesh_manager.tscn" id="10_w7kh3"]
 [ext_resource type="PackedScene" uid="uid://cs4etxb4ktp4i" path="res://scenes/FloodFill.tscn" id="11_e3hyu"]
 [ext_resource type="PackedScene" uid="uid://urfgscikxt1a" path="res://scenes/StaticSystem.tscn" id="12_q5onr"]
@@ -66,8 +67,11 @@ material_override_0 = ExtResource("5_loam")
 [sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_oak"]
 material_override_0 = ExtResource("6_oak")
 
+[sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_bedrock"]
+material_override_0 = ExtResource("7_bedrock")
+
 [sub_resource type="VoxelBlockyLibrary" id="VoxelBlockyLibrary_rwgxs"]
-models = Array[VoxelBlockyModel]([null, SubResource("VoxelBlockyModelCube_grass"), SubResource("VoxelBlockyModelCube_dirt"), SubResource("VoxelBlockyModelCube_stone"), SubResource("VoxelBlockyModelCube_sandstone"), SubResource("VoxelBlockyModelCube_loam"), SubResource("VoxelBlockyModelCube_oak")])
+models = Array[VoxelBlockyModel]([null, SubResource("VoxelBlockyModelCube_grass"), SubResource("VoxelBlockyModelCube_dirt"), SubResource("VoxelBlockyModelCube_stone"), SubResource("VoxelBlockyModelCube_sandstone"), SubResource("VoxelBlockyModelCube_loam"), SubResource("VoxelBlockyModelCube_oak"), SubResource("VoxelBlockyModelCube_bedrock")])
 
 [sub_resource type="VoxelMesherBlocky" id="VoxelMesherBlocky_nnsk1"]
 library = SubResource("VoxelBlockyLibrary_rwgxs")

@@ -54,6 +54,7 @@ var block_materials_in_int = {
 	4: preload("res://scenes/blocks/materials/sandstone.tres"),
 	5: preload("res://scenes/blocks/materials/loam.tres"),
 	6: preload("res://scenes/blocks/materials/oak.tres"),
+	7: preload("res://scenes/blocks/materials/black.tres"),
 }
 
 

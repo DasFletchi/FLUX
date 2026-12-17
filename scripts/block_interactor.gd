@@ -21,6 +21,8 @@ func pick_block():
 func delete_block(voxel_result_position: Vector3i):
 	if multiplayer.is_server():
 		if voxel_result_position != Vector3i.ZERO: #just preventing the game crashing when voxel_result2 is a null bc for example it didnt catch a block in its 3 blocks range
+			if voxel_tool.get_voxel(voxel_result_position) == 7:
+				return
 			voxel_tool.set_voxel(voxel_result_position, 0) #nicht die klassen einfach so reinschrieben godot kann keine gedanken elsen, eimnfach IMMER variablen nutzen er hat den context nicht aber wenn man eine var über ein GDScriptnative class object macht dann schon
 			print("Block at: ", voxel_result_position, " was successfully removed")
 

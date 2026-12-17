@@ -28,6 +28,7 @@ var block_materials_in_int = {
 	4: preload("res://scenes/blocks/materials/sandstone.tres"),
 	5: preload("res://scenes/blocks/materials/loam.tres"),
 	6: preload("res://scenes/blocks/materials/oak.tres"),
+	7: preload("res://scenes/blocks/materials/black.tres"),
 }
 
 # load = erst available machen wenn es gebraucht wird (caused kleine stutter aber bei etwas was man nur alle 40 minuten braucht egal)
@@ -138,7 +139,7 @@ func spawn_loose_block(position: Vector3):
 
 	var block_id: int = voxel_tool.get_voxel(position) #get the block id at the position we want to spawn the loose block at
 
-	if block_id == 0:
+	if block_id == 0 or block_id == 7:
 		print("[WORLD ERROR] No block found at position: ", position, ". Cannot spawn loose block.")
 		return
 	bi.delete_block(position)
@@ -163,7 +164,7 @@ func loose_block2(position: Vector3):
 
 	var block_id: int = voxel_tool.get_voxel(position)
 
-	if block_id == 0:
+	if block_id == 0 or block_id == 7:
 		print("[WORLD ERROR] No block found at position: ", position, ". Cannot spawn loose block.")
 		return
 	bi.delete_block(position)
