@@ -9,5 +9,17 @@ const DIRECTIONS = [
 	Vector3i.DOWN
 ]
 
+var voxel_tool: VoxelTool
+
+@export var BLOCKS: Dictionary = {
+	1: { "name": "grass",     "max_support": 10,  "weight": 5 },   # 1 Block Überhang
+	2: { "name": "dirt",      "max_support": 35,  "weight": 15 },  # 2 Blöcke Überhang
+	3: { "name": "stone",     "max_support": 160, "weight": 30 },  # 5 Blöcke Überhang (10-11 Brücke)
+	4: { "name": "sandstone", "max_support": 110, "weight": 25 },  # 4 Blöcke Überhang (8-9 Brücke)
+	5: { "name": "loam",      "max_support": 50,  "weight": 15 },  # 3 Blöcke Überhang
+	6: { "name": "oak",       "max_support": 90,  "weight": 10 },  # 8 Blöcke Überhang (16-17 Brücke!)
+}
+
+
 func _ready() -> void:
-	var voxel_tool = get_parent().get_node_or_null("VoxelTerrain").get_voxel_tool()
+	voxel_tool = get_parent().get_node_or_null("VoxelTerrain").get_voxel_tool()
