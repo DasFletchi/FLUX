@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://urfgscikxt1a"]
+
+[ext_resource type="Script" uid="uid://c54p45s8cbxwj" path="res://scripts/static_system.gd" id="1_7fsbk"]
+
+[node name="StaticSystem" type="Node" unique_id=1014664764]
+script = ExtResource("1_7fsbk")
