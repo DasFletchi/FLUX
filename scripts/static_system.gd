@@ -29,10 +29,6 @@ const BLOCKS: Dictionary = {
 }
 #lowk irgendwann mal so ein centralized ding wäre fire
 
-var block_loads: Dictionary = {} #mit id und so
-var parent_direction: Dictionary = {}
-
-
 func _ready() -> void:
 	voxel_tool = get_parent().get_node_or_null("VoxelTerrain").get_voxel_tool()
 
@@ -79,43 +75,5 @@ func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
 	return false
 
 
-func check_neighbours(voxel_pos: Vector3i) -> void: #weight
-	var temp_6_block_highest_max: Dictionary = {} #put in all the blocks numbers
-	for direction in DIRECTIONS:
-		var neighbor_pos = voxel_pos + direction
-		var neighbor_block_id = voxel_tool.get_voxel(neighbor_pos)
-		if neighbor_block_id != 0:
-			temp_6_block_highest_max[neighbor_pos] = BLOCKS[neighbor_block_id]["max_support"] - block_loads.get(neighbor_pos, 0)
-	#in godot exists dict.values().max() however that unly gets thebiggest number not the key so the id (in our case the coordinate)
-	var best_pos: Vector3i
-	var best_support: int = -1
-	for position in temp_6_block_highest_max: #get the best number
-		var support = temp_6_block_highest_max[position]
-		if support > best_support:
-			best_support = support
-			best_pos = position
-	if best_support < 0:
-		return
-	parent_direction[voxel_pos] = best_pos - voxel_pos
-
-
-func static_update(voxel_pos: Vector3i):
-	var block_id: int = voxel_tool.get_voxel(voxel_pos)
-
-	# block gets mined
-	if block_id == 0:
-		var removed_load: int = block_loads.get(voxel_pos, 0) #the 0 is a fallback value when the voxel_pos is not in the block_loads
-		#check the weight route
-		if removed_load > 0 and parent_direction.has(voxel_pos):
-			block_loads.erase(voxel_pos)
-			var parent_pos = voxel_pos + parent_direction[voxel_pos]
-			#block_loads[parent_pos] -= removed_load we cant do this if its a block that aint in there it'll crash
-			block_loads[parent_pos] = maxi(block_loads.get(parent_pos, 0) - removed_load, 0) #this is a better version with crash protection
-
-	#now check the weight through the entire parents until we are at the root
-	while is_grounded(voxel_pos, block_id) == false and parent_direction.has(voxel_pos):
-		var parent_pos = voxel_pos + parent_direction[voxel_pos]
-		if parent_direction.has(parent_pos) == false:
-			break
-		voxel_pos = parent_pos
-		block_id = voxel_tool.get_voxel(voxel_pos)
+func static_update(voxel_pos: Vector3i) -> void:
+	pass
