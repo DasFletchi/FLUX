@@ -35,6 +35,11 @@ near = 0.03
 [node name="VoxelViewer" type="VoxelViewer" parent="." unique_id=677273485]
 view_distance = 512
 view_distance_vertical_ratio = 0.3
+requires_collisions = false
+
+[node name="VoxelViewerCollision" type="VoxelViewer" parent="." unique_id=1894021357]
+view_distance = 64
+requires_visuals = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1467183820]
 shape = SubResource("CapsuleShape3D_player")

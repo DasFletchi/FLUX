@@ -47,7 +47,7 @@ volumetric_fog_sky_affect = 0.931
 adjustment_enabled = true
 
 [sub_resource type="VoxelStreamSQLite" id="VoxelStreamSQLite_e3hyu"]
-database_path = "res://world.sqlite"
+database_path = "user://world.sqlite"
 
 [sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_grass"]
 material_override_0 = ExtResource("1_grass")
