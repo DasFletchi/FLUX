@@ -157,18 +157,21 @@ func spawn_loose_block(position: Vector3):
 	print("[WORLD] Loose block spawned at: ", block.global_position, " with block ID: ", block_id)
 
 
-func loose_block2(position: Vector3):
+func loose_block2(position):
 	# for the new approach we'll be using the PhysicsServer3D and MultimeshInstances3D to see our blocks, wich will be way more performant than our current v1
 	var terrain = $VoxelTerrain as VoxelTerrain
 	var voxel_tool = terrain.get_voxel_tool()
+	var voxel_pos := Vector3i(position)
 
-	var block_id: int = voxel_tool.get_voxel(position)
+	var block_id: int = voxel_tool.get_voxel(voxel_pos)
 
-	if block_id == 0 or block_id == 7:
+	if block_id == 0 or block_id == 7 or voxel_pos.y <= -160:
 		print("[WORLD ERROR] No block found at position: ", position, ". Cannot spawn loose block.")
 		return
-	bi.delete_block(position)
-	var block_middle_local = Vector3(position) + Vector3(0.5, 0.5, 0.5)
+	if bi == null:
+		return
+	bi.delete_block(voxel_pos)
+	var block_middle_local = Vector3(voxel_pos) + Vector3(0.5, 0.5, 0.5)
 	var spawn_pos = terrain.to_global(block_middle_local)
 	multi_mesh_manager.spb(block_id, spawn_pos)
 	for peer_id in multiplayer.get_peers():
@@ -177,4 +180,12 @@ func loose_block2(position: Vector3):
 			multi_mesh_manager.spb.rpc_id(peer_id, block_id, spawn_pos) #die beiden vars für spb müssen sich ahinten anstellen
 
 func change_block_forwarder(pos: Vector3i, block_id: int):
+	if not multiplayer.is_server() or bi == null:
+		return
+	var terrain = $VoxelTerrain as VoxelTerrain
+	var voxel_tool = terrain.get_voxel_tool()
+	if pos.y <= -160 or block_id <= 0 or block_id == 7:
+		return
+	if voxel_tool.get_voxel(pos) != 0:
+		return
 	bi.change_block(pos, block_id)

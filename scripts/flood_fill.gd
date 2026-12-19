@@ -39,7 +39,8 @@ func flood_fill(starting_voxel_pos: Vector3i):
 		ignored_blocks.clear()
 		checked_blocks_array.clear()
 		queue.clear()
-		if voxel_tool.get_voxel(starting_voxel_pos) == BEDROCK_BLOCK_ID:
+		var start_id: int = voxel_tool.get_voxel(starting_voxel_pos)
+		if start_id == 0 or start_id == BEDROCK_BLOCK_ID or starting_voxel_pos.y <= BEDROCK_Y:
 			return
 		six_fill(starting_voxel_pos)
 
@@ -81,9 +82,14 @@ func _process(delta: float) -> void:
 		checked_blocks_array = checked_blocks.keys()
 		checked_blocks.clear() #so we dont get dupes
 		make_rigid(checked_blocks_array)
+	elif steps > max_steps:
+		queue.clear()
+		marked_blocks.clear()
+		checked_blocks.clear()
+		ignored_blocks.clear()
 
 
 func make_rigid(block_array: Array): #wir können es nd typisieren da wir das da mit dem dict zu array konvertieren und das untypisiert ist und das dann breaken würde
 	for block_pos in block_array:
-		if block_pos is Vector3i and block_pos.y != BEDROCK_Y and voxel_tool.get_voxel(block_pos) != BEDROCK_BLOCK_ID: #I know very well myself that im causing a bug with this that I could easily fix, but I wanna see if players can somehow abuse it lol :sob: (ill hate myself sometime for this when i need to fix this) hmmmm... somedayy.... someday ill make it that everything under 0 cant be rigid aswell
+		if block_pos is Vector3i and block_pos.y > BEDROCK_Y and voxel_tool.get_voxel(block_pos) != BEDROCK_BLOCK_ID: #I know very well myself that im causing a bug with this that I could easily fix, but I wanna see if players can somehow abuse it lol :sob: (ill hate myself sometime for this when i need to fix this) hmmmm... somedayy.... someday ill make it that everything under 0 cant be rigid aswell
 			Net.server_function("loose_block2", [block_pos])

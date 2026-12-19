@@ -230,7 +230,7 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
 				bodies.remove_at(index) # Remove the body from the array
 				mmi2.multimesh.visible_instance_count -= 1 # Decrease the visible instance count
-				if multiplayer.is_server():
+				if multiplayer.is_server() and voxel_pos.y > -160 and voxel_tool.get_voxel(voxel_pos) == 0 and voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) != 0:
 					Net.server_function("change_block_forwarder", [voxel_pos, block_id]) #voxelterrain as a host shares it's progress/deletions with every client
 
 
