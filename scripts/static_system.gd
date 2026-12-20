@@ -17,6 +17,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity") #
 
 @export var horizontal_min_voxel: int = 3 #from 6
 @export var grounded_mini_chunk_min_voxel: int = 40
+@export var max_overhang_size: int = 512
 
 const BLOCKS: Dictionary = {
 	1: { "name": "grass",     "max_support": 10,     "weight": 5 },   # 1 Block Überhang
@@ -77,3 +78,53 @@ func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
 
 func static_update(voxel_pos: Vector3i) -> void:
 	pass
+
+
+func collect_overhang(start_pos: Vector3i) -> Dictionary:
+	# 1. Startblock checken (Luft oder Bedrock sofort ueberspringen)
+	var start_id: int = voxel_tool.get_voxel(start_pos)
+	if start_id == 0 or start_id == BEDROCK_BLOCK_ID or start_pos.y <= BEDROCK_Y:
+		return {}
+
+	var overhang: Dictionary = {start_pos: true} #true einfach nur ein bastard dummy
+	var anchors: Dictionary = {}
+	var queue: Array[Vector3i] = [start_pos]
+
+	# 2. Alle verbundenen nicht-geerdeten Bloecke + ihre Boden-Anker sammeln
+	while queue.size() > 0:
+		var current_pos: Vector3i = queue.pop_back()
+
+		for direction in DIRECTIONS:
+			var neighbor_pos: Vector3i = current_pos + direction
+
+			# Schon einsortiert? -> ueberspringen
+			if overhang.has(neighbor_pos) or anchors.has(neighbor_pos):
+				continue
+
+			# Luft? -> ueberspringen
+			var neighbor_block_id: int = voxel_tool.get_voxel(neighbor_pos)
+			if neighbor_block_id == 0:
+				continue
+
+			# Steht fest -> nur als Anker merken (nicht weiter in den Berg laufen)
+			if is_grounded(neighbor_pos, neighbor_block_id):
+				anchors[neighbor_pos] = true
+				continue
+
+			# Sonst gehoert er zum Ueberhang -> Limit pruefen, dann einsammeln
+			if overhang.size() >= max_overhang_size:
+				print("[OVERHANG] Overhang size exceeded max limit of ", max_overhang_size, ". STOPPING")
+				return {} #return nothing cuz we failed
+
+			overhang[neighbor_pos] = true
+			queue.append(neighbor_pos)
+
+	# 3. Gar kein Anker gefunden -> schwebt komplett frei -> FloodFill uebernimmt
+	if anchors.is_empty():
+		print("[OVERHANG] No anchors found for overhang starting at ", start_pos, ". Nuking overhang :)")
+		var flood_fill_node = get_parent().get_node_or_null("FloodFill")
+		if flood_fill_node:
+			flood_fill_node.flood_fill(start_pos)
+		return {} #return nothin cuz we failed
+
+	return { "overhang": overhang, "anchors": anchors }
