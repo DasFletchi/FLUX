@@ -76,7 +76,7 @@ func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
 	return false
 
 
-func static_update(voxel_pos: Vector3i) -> void:
+func static_update(overhang: Dictionary, anchors: Dictionary) -> void:
 	pass
 
 
@@ -99,7 +99,7 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 
 			# Schon einsortiert? -> ueberspringen
 			if overhang.has(neighbor_pos) or anchors.has(neighbor_pos):
-				continue
+				continue #continue just skips the current run and fast fowards to the next one
 
 			# Luft? -> ueberspringen
 			var neighbor_block_id: int = voxel_tool.get_voxel(neighbor_pos)
@@ -111,7 +111,7 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 				anchors[neighbor_pos] = true
 				continue
 
-			# Sonst gehoert er zum Ueberhang -> Limit pruefen, dann einsammeln
+			# Sonst gehört er zum Ueberhang -> Limit pruefen, dann einsammeln
 			if overhang.size() >= max_overhang_size:
 				print("[OVERHANG] Overhang size exceeded max limit of ", max_overhang_size, ". STOPPING")
 				return {} #return nothing cuz we failed
@@ -128,3 +128,54 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 		return {} #return nothin cuz we failed
 
 	return { "overhang": overhang, "anchors": anchors }
+
+
+func check_weight(overhang: Dictionary, anchors: Dictionary) -> void:
+	var distances: Dictionary = {}
+	var parents: Dictionary = {}
+	var queue: Array[Vector3i] = []
+	for anchor in anchors:
+		distances[anchor] = 0
+		queue.append(anchor)
+
+	#1. correctly index eaches blocks in rings
+	var index: int = 0 #while doesnt make a var of its own unlike a for-loop
+	while index < queue.size(): #just check off every anchor in that list
+		var current_pos: Vector3i = queue[index] #we appended the vector3i a few lines more up with queue.append(anchor)
+		index += 1
+
+		for direction in DIRECTIONS:
+			var neighbor_pos: Vector3i = current_pos + direction
+
+			if not overhang.has(neighbor_pos):
+				continue
+
+			if not distances.has(neighbor_pos):
+				distances[neighbor_pos] = distances[current_pos] + 1
+				parents[neighbor_pos] = [current_pos] #we need those fancy brackets to make it a list, so we can append that later to the array
+				queue.append(neighbor_pos)
+			elif distances[neighbor_pos] == distances[current_pos] + 1:
+				parents[neighbor_pos].append(current_pos)
+
+	#2. count down the weight from the back
+	var loads: Dictionary = {}
+	var break_pos = null
+	while queue.size() > 0:
+		var current_pos: Vector3i = queue.pop_back() #better than some random ahh for in range with number.... i know this :3
+
+		if anchors.has(current_pos):
+			continue #skip the anchors cuz theyre the base of the overhang and dont need to be checked for weight
+
+		var block_id: int = voxel_tool.get_voxel(current_pos)
+		var block_weight: int = BLOCKS[block_id]["weight"]
+		var total_load: float = block_weight + loads.get(current_pos, 0.0)
+		var block_parents: Array = parents[current_pos] #this is an array for all the parents of the current block
+
+		if not block_parents.has(current_pos + Vector3i.DOWN): #if under ourselves is no parent block that we could transfer weight to
+			if total_load >= BLOCKS[block_id]["max_support"]:
+				print("[OVERHANG] Block at ", current_pos, " exceeded max support of ", BLOCKS[block_id]["max_support"], ". Nuking overhang :)")
+				break_pos = current_pos
+
+		var share: float = total_load / float(block_parents.size()) #fairly share the weight of that block fair and square between each parent
+		for random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep: Vector3i in block_parents:
+			loads[random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep] = loads.get(random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep, 0.0) + share
