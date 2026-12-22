@@ -1,3 +1,5 @@
+> **⚠️ NOTICE (`video/tnt-nuke` branch only):** The TNT block, Hydrogen Bomb, scorched crater block, textures/SFX, explosion/mushroom-cloud logic, and video controls on this branch are **AI-generated without my supervision**. I currently see no real use case for this in the game itself and was too lazy to spend more time manually building/polishing something that is only used for a few seconds in a video. This branch will **not** be merged into `main`. See [`VIDEO_ONLY_NOTE.md`](VIDEO_ONLY_NOTE.md) for details.
+
 # FLUX
 
 ***FLUX*** is a multiplayer, physics-driven, procedurally generated crafting and survival sandbox inspired by Minecraft, but built around physics and emergent interactions. I wanted to make something that doesn't just copy Minecraft 1:1, but its core sandbox principles are simply really good. So FLUX takes some of those ideas and pushes them in a more physics-driven direction, because.... idk. I really like to enjoy physics. This decision (wich lowk is the whole game) is gonna bring me so much pain 😭🙏.

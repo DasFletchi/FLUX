@@ -55,6 +55,9 @@ var block_materials_in_int = {
 	5: preload("res://scenes/blocks/materials/loam.tres"),
 	6: preload("res://scenes/blocks/materials/oak.tres"),
 	7: preload("res://scenes/blocks/materials/black.tres"),
+	8: preload("res://scenes/blocks/materials/tnt.tres"),
+	9: preload("res://scenes/blocks/materials/hbomb.tres"),
+	10: preload("res://scenes/blocks/materials/scorch.tres"),
 }
 
 
@@ -108,6 +111,35 @@ func spb(block_id: int, position: Vector3) -> void:
 		instance_count += mmi_plus
 		print("[MULTI MESH MANAGER] Instance count increased to: ", instance_count, " for block ID: ", block_id)
 
+
+
+func spb_impulse(block_id: int, position: Vector3, linear_vel: Vector3, angular_vel: Vector3) -> void:
+	if not block_materials_in_int.has(block_id):
+		return
+	if not active_multimeshes.has(block_id):
+		_spawn_new_mmi(block_id)
+	var mmi: MultiMeshInstance3D = active_multimeshes[block_id]
+	var instance_id: int = mmi.multimesh.visible_instance_count
+	if instance_id >= mmi.multimesh.instance_count:
+		return
+	mmi.multimesh.set_instance_transform(instance_id, Transform3D(Basis(), position))
+	mmi.multimesh.visible_instance_count += 1
+	var body: RID = PhysicsServer3D.body_create()
+	PhysicsServer3D.body_add_shape(body, shared_shape)
+	PhysicsServer3D.body_set_space(body, space)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP_MODE, PhysicsServer3D.BODY_DAMP_MODE_REPLACE)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, 0.15)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_BOUNCE, 0.12)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_FRICTION, block_phys_friction)
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_RIGID)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), position))
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, linear_vel)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, angular_vel)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_SLEEPING, false)
+	block_birth_date[body] = Time.get_ticks_msec()
+	if not block_bodies.has(block_id):
+		block_bodies[block_id] = []
+	block_bodies[block_id].append(body)
 
 
 func _spawn_new_mmi(block_id: int) -> void:

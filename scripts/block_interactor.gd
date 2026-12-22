@@ -11,8 +11,8 @@ func _ready() -> void:
 		voxel_tool = terrain.get_voxel_tool()
 
 
-func pick_block():
-	var voxel_result: VoxelRaycastResult = voxel_tool.raycast(camera_3d.global_position, -camera_3d.global_transform.basis.z, 3) #hier packen wir ein voxel raycast result hin WEIL WIR HIER DEKLARIEREN DAS DARF NUR EINMAL HIN DAS HEIST NUR DU BIST VON DEM TYPE, damit der godot compiler weis was genau er autocompleten kann etc
+func pick_block(max_dist: float = 8.0):
+	var voxel_result: VoxelRaycastResult = voxel_tool.raycast(camera_3d.global_position, -camera_3d.global_transform.basis.z, max_dist) #hier packen wir ein voxel raycast result hin WEIL WIR HIER DEKLARIEREN DAS DARF NUR EINMAL HIN DAS HEIST NUR DU BIST VON DEM TYPE, damit der godot compiler weis was genau er autocompleten kann etc
 	if voxel_result:
 		print(voxel_result.position)
 		return voxel_result
@@ -24,6 +24,9 @@ func delete_block(voxel_result_position: Vector3i):
 			return
 		voxel_tool.set_voxel(voxel_result_position, 0) #nicht die klassen einfach so reinschrieben godot kann keine gedanken elsen, eimnfach IMMER variablen nutzen er hat den context nicht aber wenn man eine var über ein GDScriptnative class object macht dann schon
 		print("Block at: ", voxel_result_position, " was successfully removed")
+		var exp_mgr = get_parent().get_parent().get_node_or_null("ExplosionManager")
+		if exp_mgr:
+			exp_mgr.register_block_removed(voxel_result_position)
 		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem") as StaticSystem
 		if static_sys:
 			static_sys.static_update(voxel_result_position)
@@ -109,6 +112,9 @@ func place_block(pos: Vector3i, block_id: int):
 	if multiplayer.is_server():
 		voxel_tool.set_voxel(pos, block_id)
 		print("[WORLD] Block placed at ", pos, " with ID: ", block_id)
+		var exp_mgr = get_parent().get_parent().get_node_or_null("ExplosionManager")
+		if exp_mgr:
+			exp_mgr.register_block_placed(pos, block_id)
 		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem")
 		if static_sys:
 			static_sys.static_update(pos)

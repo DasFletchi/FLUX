@@ -29,6 +29,9 @@ var block_materials_in_int = {
 	5: preload("res://scenes/blocks/materials/loam.tres"),
 	6: preload("res://scenes/blocks/materials/oak.tres"),
 	7: preload("res://scenes/blocks/materials/black.tres"),
+	8: preload("res://scenes/blocks/materials/tnt.tres"),
+	9: preload("res://scenes/blocks/materials/hbomb.tres"),
+	10: preload("res://scenes/blocks/materials/scorch.tres"),
 }
 
 # load = erst available machen wenn es gebraucht wird (caused kleine stutter aber bei etwas was man nur alle 40 minuten braucht egal)

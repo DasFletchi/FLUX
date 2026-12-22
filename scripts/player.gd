@@ -4,7 +4,7 @@ extends CharacterBody3D
 @export var auto_jump_cooldown = 0.3
 @export var JUMP_VELOCITY = 6.42
 @export var mouse_sensitivity: float = 0.002
-@export var temp_block_id_to_place: int = 1
+@export var temp_block_id_to_place: int = 8
 
 @onready var terrain = get_parent().get_node_or_null("VoxelTerrain") #zieht sich die voxel terrain node und ist fine wenn er null kriegt
 @onready var camera_3d: Camera3D = $Camera3D
@@ -13,11 +13,19 @@ extends CharacterBody3D
 @onready var block_interactor: BlockInteractor = $Interactor
 @onready var bi: BlockInteractor = $Interactor
 
-
-
 var current_speed
 var jump_cooldown: float = 0.0
 var _first_tick: bool = true
+
+# Video-Worktree extras (TNT / Hydrogen Bomb / Fly Cam / Shake / minimal HUD)
+var fly_mode: bool = false
+var _shake_strength: float = 0.0
+var _shake_time: float = 0.0
+var _shake_duration: float = 0.0
+var _hud_layer: CanvasLayer
+var _hud_label: Label
+var _cam_base_pos: Vector3 = Vector3.ZERO
+var _shake_rng := RandomNumberGenerator.new()
 
 func _enter_tree() -> void:
 	var auth_id = name.to_int()
@@ -41,6 +49,10 @@ func _ready() -> void:
 		print("[PLAYER '", name, "'] Making Camera3D current because we have authority.")
 		camera_3d.make_current()
 		$CSGMesh3D.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_cam_base_pos = camera_3d.position
+		_shake_rng.randomize()
+		_build_video_hud()
+		_update_video_hud()
 	else:
 		print("[PLAYER '", name, "'] Skipping Camera3D because we do NOT have authority.")
 
@@ -52,6 +64,33 @@ func _physics_process(delta: float) -> void:
 			print("[PLAYER '", name, "'] Physics process is actively running!")
 		if Input.is_action_just_pressed("esc"):
 			toggle_mm()
+		if _shake_time > 0.0:
+			_shake_time = maxf(0.0, _shake_time - delta)
+			var p: float = _shake_time / maxf(0.001, _shake_duration)
+			var mag: float = _shake_strength * p * p * 0.22
+			camera_3d.position = _cam_base_pos + Vector3(
+				_shake_rng.randf_range(-mag, mag),
+				_shake_rng.randf_range(-mag, mag),
+				_shake_rng.randf_range(-mag * 0.5, mag * 0.5)
+			)
+		else:
+			camera_3d.position = _cam_base_pos
+
+		if fly_mode:
+			var fdir := Input.get_vector("a", "d", "w", "s")
+			var move_dir := (transform.basis * Vector3(fdir.x, 0, fdir.y)).normalized()
+			var fspeed: float = SPEED * (3.6 if Input.is_action_pressed("shift") else 1.8)
+			velocity.x = move_dir.x * fspeed
+			velocity.z = move_dir.z * fspeed
+			var vy: float = 0.0
+			if Input.is_action_pressed("space"):
+				vy += 1.0
+			if Input.is_physical_key_pressed(KEY_CTRL):
+				vy -= 1.0
+			velocity.y = vy * fspeed
+			move_and_slide()
+			return
+
 		# Add the gravity.
 		if not is_on_floor():
 			velocity += get_gravity() * delta
@@ -94,6 +133,97 @@ func _unhandled_input(event: InputEvent) -> void:
 			Net.server_function("loose_block2",[voxel_result.position] )
 	if Input.is_action_just_pressed("add_block"):
 		bi.request_place_block(temp_block_id_to_place)
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var exp_mgr = get_parent().get_node_or_null("ExplosionManager")
+		match event.physical_keycode:
+			KEY_1:
+				temp_block_id_to_place = 1
+				_update_video_hud()
+			KEY_2:
+				temp_block_id_to_place = 8
+				_update_video_hud()
+			KEY_3:
+				temp_block_id_to_place = 9
+				_update_video_hud()
+			KEY_C:
+				fly_mode = not fly_mode
+				velocity = Vector3.ZERO
+				_update_video_hud()
+			KEY_H:
+				if _hud_layer:
+					_hud_layer.visible = not _hud_layer.visible
+			KEY_F:
+				if exp_mgr:
+					var hit = bi.pick_block(10.0)
+					if hit and exp_mgr.ignite_at_voxel(hit.position):
+						pass
+					elif temp_block_id_to_place == 8:
+						var forward: Vector3 = -camera_3d.global_transform.basis.z
+						exp_mgr.throw_primed_tnt(camera_3d.global_position + forward * 0.9, forward)
+					elif temp_block_id_to_place == 9:
+						var forward: Vector3 = -camera_3d.global_transform.basis.z
+						if hit:
+							exp_mgr.spawn_primed_hbomb_at(exp_mgr.voxel_to_world(hit.previous_position), 2.3)
+						else:
+							exp_mgr.spawn_primed_hbomb_at(camera_3d.global_position + forward * 3.0, 2.3)
+			KEY_G:
+				if exp_mgr:
+					exp_mgr.ignite_all_placed()
+			KEY_T:
+				if exp_mgr:
+					var hit = bi.pick_block(70.0)
+					if hit:
+						exp_mgr.spawn_airdrop_hbomb(exp_mgr.voxel_to_world(hit.previous_position))
+					else:
+						var forward: Vector3 = -camera_3d.global_transform.basis.z
+						exp_mgr.spawn_airdrop_hbomb(global_position + Vector3(forward.x, 0, forward.z).normalized() * 14.0)
+
+
+func add_camera_shake(strength: float, duration: float) -> void:
+	if strength >= _shake_strength or _shake_time <= 0.0:
+		_shake_strength = strength
+		_shake_duration = duration
+		_shake_time = duration
+
+
+func _build_video_hud() -> void:
+	_hud_layer = CanvasLayer.new()
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.offset_left = 18
+	panel.offset_bottom = -18
+	panel.offset_top = -56
+	panel.offset_right = 20
+	panel.grow_horizontal = Control.GROW_DIRECTION_END
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.07, 0.09, 0.68)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", sb)
+
+	_hud_label = Label.new()
+	_hud_label.add_theme_font_size_override("font_size", 16)
+	_hud_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
+	panel.add_child(_hud_label)
+	_hud_layer.add_child(panel)
+	add_child(_hud_layer)
+
+
+func _update_video_hud() -> void:
+	if not _hud_label:
+		return
+	var sel: String = "Grass"
+	if temp_block_id_to_place == 8:
+		sel = "TNT"
+	elif temp_block_id_to_place == 9:
+		sel = "H-BOMB"
+	var fly_txt: String = "AN" if fly_mode else "AUS"
+	_hud_label.text = "[1] Grass  [2] TNT  [3] H-Bomb  (Aktiv: %s)  |  [RMB] Setzen  [F] Zünden/Werfen  [G] Alle  [T] Air-Drop  [C] Fly:%s  [H] HUD" % [sel, fly_txt]
 
 
 

@@ -10,9 +10,13 @@
 [ext_resource type="Material" uid="uid://dhoofks0hsneb" path="res://scenes/blocks/materials/loam.tres" id="5_loam"]
 [ext_resource type="Material" uid="uid://1s23i2u2fxyt" path="res://scenes/blocks/materials/oak.tres" id="6_oak"]
 [ext_resource type="Material" uid="uid://c75keiw8c43bm" path="res://scenes/blocks/materials/black.tres" id="7_bedrock"]
+[ext_resource type="Material" path="res://scenes/blocks/materials/tnt.tres" id="8_tnt"]
+[ext_resource type="Material" path="res://scenes/blocks/materials/hbomb.tres" id="9_hbomb"]
+[ext_resource type="Material" path="res://scenes/blocks/materials/scorch.tres" id="10_scorch"]
 [ext_resource type="PackedScene" uid="uid://c0ahgyeoaoo0n" path="res://scenes/multi_mesh_manager.tscn" id="10_w7kh3"]
 [ext_resource type="PackedScene" uid="uid://cs4etxb4ktp4i" path="res://scenes/FloodFill.tscn" id="11_e3hyu"]
 [ext_resource type="PackedScene" uid="uid://urfgscikxt1a" path="res://scenes/StaticSystem.tscn" id="12_q5onr"]
+[ext_resource type="Script" path="res://scripts/explosion_manager.gd" id="13_exp_mgr"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_nnsk1"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -47,7 +51,7 @@ volumetric_fog_sky_affect = 0.931
 adjustment_enabled = true
 
 [sub_resource type="VoxelStreamSQLite" id="VoxelStreamSQLite_e3hyu"]
-database_path = "user://world.sqlite"
+database_path = "user://world_video_tnt.sqlite"
 
 [sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_grass"]
 material_override_0 = ExtResource("1_grass")
@@ -70,8 +74,17 @@ material_override_0 = ExtResource("6_oak")
 [sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_bedrock"]
 material_override_0 = ExtResource("7_bedrock")
 
+[sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_tnt"]
+material_override_0 = ExtResource("8_tnt")
+
+[sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_hbomb"]
+material_override_0 = ExtResource("9_hbomb")
+
+[sub_resource type="VoxelBlockyModelCube" id="VoxelBlockyModelCube_scorch"]
+material_override_0 = ExtResource("10_scorch")
+
 [sub_resource type="VoxelBlockyLibrary" id="VoxelBlockyLibrary_rwgxs"]
-models = Array[VoxelBlockyModel]([null, SubResource("VoxelBlockyModelCube_grass"), SubResource("VoxelBlockyModelCube_dirt"), SubResource("VoxelBlockyModelCube_stone"), SubResource("VoxelBlockyModelCube_sandstone"), SubResource("VoxelBlockyModelCube_loam"), SubResource("VoxelBlockyModelCube_oak"), SubResource("VoxelBlockyModelCube_bedrock")])
+models = Array[VoxelBlockyModel]([null, SubResource("VoxelBlockyModelCube_grass"), SubResource("VoxelBlockyModelCube_dirt"), SubResource("VoxelBlockyModelCube_stone"), SubResource("VoxelBlockyModelCube_sandstone"), SubResource("VoxelBlockyModelCube_loam"), SubResource("VoxelBlockyModelCube_oak"), SubResource("VoxelBlockyModelCube_bedrock"), SubResource("VoxelBlockyModelCube_tnt"), SubResource("VoxelBlockyModelCube_hbomb"), SubResource("VoxelBlockyModelCube_scorch")])
 
 [sub_resource type="VoxelMesherBlocky" id="VoxelMesherBlocky_nnsk1"]
 library = SubResource("VoxelBlockyLibrary_rwgxs")
@@ -132,6 +145,9 @@ spawn_path = NodePath("..")
 [node name="FloodFill" parent="." unique_id=1759053646 instance=ExtResource("11_e3hyu")]
 
 [node name="StaticSystem" parent="." unique_id=1014664764 instance=ExtResource("12_q5onr")]
+
+[node name="ExplosionManager" type="Node3D" parent="."]
+script = ExtResource("13_exp_mgr")
 
 [connection signal="pressed" from="CanvasLayer/VBoxContainer/HOST" to="." method="_on_host_pressed"]
 [connection signal="pressed" from="CanvasLayer/VBoxContainer/JOIN" to="." method="_on_join_pressed"]

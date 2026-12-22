@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/video_tnt/hbomb_side.png" id="1_hbomb"]
+[ext_resource type="Texture2D" path="res://assets/video_tnt/hbomb_emission.png" id="2_hbomb_emi"]
+
+[resource]
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_hbomb")
+metallic = 0.65
+roughness = 0.35
+emission_enabled = true
+emission = Color(0, 0, 0, 1)
+emission_energy_multiplier = 4.2
+emission_texture = ExtResource("2_hbomb_emi")
+texture_filter = 0

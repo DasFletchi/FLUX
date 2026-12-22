@@ -28,6 +28,9 @@ const BLOCKS: Dictionary = {
 	5: { "name": "loam",      "max_support": 50,     "weight": 15 },  # 3 Blöcke Überhang
 	6: { "name": "oak",       "max_support": 90,     "weight": 10 },  # 8 Blöcke Überhang (16-17 Brücke!)
 	7: { "name": "bedrock",   "max_support": 999999, "weight": 0 },   # Unzerstörbarer Boden-Anker (Höhe 0)
+	8: { "name": "tnt",       "max_support": 45,     "weight": 12 },
+	9: { "name": "hbomb",     "max_support": 120,    "weight": 35 },
+	10: { "name": "scorch",   "max_support": 130,    "weight": 25 },
 }
 #lowk irgendwann mal so ein centralized ding wäre fire
 
