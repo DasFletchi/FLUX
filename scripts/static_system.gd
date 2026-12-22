@@ -35,20 +35,46 @@ func _ready() -> void:
 	voxel_tool = get_parent().get_node_or_null("VoxelTerrain").get_voxel_tool()
 
 
-func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
+
+
+# checking if we got more than 6 blocks of air wich is potentially saving us 80% of the voxel reads
+func is_thick_ground(check_pos: Vector3i) -> bool:
+	var air_count: int = 0
+	var max_air: int = 45 - grounded_mini_chunk_min_voxel #46 is our 3x3x5 "hole that we check"
+	for offset_x in range(-1, 2):
+		for offset_z in range(-1, 2):
+			for offset_y in range(5):
+				if voxel_tool.get_voxel(check_pos + Vector3i(offset_x, -offset_y, offset_z)) == 0:
+					air_count += 1
+					if air_count > max_air:
+						return false
+	return true
+
+
+func is_grounded(voxel_pos: Vector3i, block_id: int, grounded_cache: Dictionary) -> bool:
 	if block_id == 0:
 		return false
+	if grounded_cache.has(voxel_pos):
+		return grounded_cache[voxel_pos]
 	if block_id == BEDROCK_BLOCK_ID or voxel_pos.y <= BEDROCK_Y:
+		grounded_cache[voxel_pos] = true
 		return true
-	if voxel_tool.get_voxel(voxel_pos + Vector3i.DOWN) == BEDROCK_BLOCK_ID: #if the block below us is bedrock
-		return true
+
+	var column: Array[Vector3i] = []
+	var result: bool = false
 
 	#now the dig down bedrock check
 	for i in range(bedrock_check_max_try):
 		var check_pos := voxel_pos + Vector3i.DOWN * i
+		if grounded_cache.has(check_pos):
+			result = grounded_cache[check_pos]
+			break
 		var check_block_id := voxel_tool.get_voxel(check_pos)
 		if check_block_id == BEDROCK_BLOCK_ID or check_pos.y <= BEDROCK_Y:
-			return true
+			result = true
+			break
+		if check_block_id != 0:
+			column.append(check_pos)
 
 		#check neighbour blocks (nur die 4 horizontalen Seiten in DIRECTIONS)
 		var horizontal_solids := 0
@@ -62,19 +88,16 @@ func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
 
 		if check_block_id == 0:
 			if horizontal_solids < horizontal_min_voxel:
-				return false
-		elif horizontal_solids >= horizontal_min_voxel:
+				break
+		elif horizontal_solids >= horizontal_min_voxel and is_thick_ground(check_pos):
 			# now the 3x3x5 check
-			var solid_count := 0
-			for offset_x in range(-1, 2): #looks weird but if you think bout it we just run through every block and check it, bit like a 3d printer... or a machine..... idk its fancy....
-				for offset_z in range(-1, 2):
-					for offset_y in range(5):
-						if voxel_tool.get_voxel(check_pos + Vector3i(offset_x, -offset_y, offset_z)) != 0:
-							solid_count += 1
-			if solid_count >= grounded_mini_chunk_min_voxel:
-				return true
+			result = true
+			break
 
-	return false
+	for pos in column:
+		grounded_cache[pos] = result
+	grounded_cache[voxel_pos] = result
+	return result
 
 
 func static_update(voxel_pos: Vector3i) -> void:
@@ -84,17 +107,22 @@ func static_update(voxel_pos: Vector3i) -> void:
 		for direction in DIRECTIONS:
 			targets.append(voxel_pos + direction)
 
+	var grounded_cache: Dictionary = {} #both just live for that click and click only
+	var checked_this_click: Dictionary = {}
 	for target_pos in targets:
-		var block_id: int = voxel_tool.get_voxel(target_pos)
-		if block_id == 0 or block_id == BEDROCK_BLOCK_ID or is_grounded(target_pos, block_id):
+		if checked_this_click.has(target_pos):
 			continue
-		var result: Dictionary = collect_overhang(target_pos)
+		var block_id: int = voxel_tool.get_voxel(target_pos)
+		if block_id == 0 or block_id == BEDROCK_BLOCK_ID or is_grounded(target_pos, block_id, grounded_cache):
+			continue
+		var result: Dictionary = collect_overhang(target_pos, grounded_cache, checked_this_click)
 		if not result.is_empty():
-			check_weight(result["overhang"], result["anchors"])
+			check_weight(result["overhang"], result["anchors"], grounded_cache)
 
 
 
-func collect_overhang(start_pos: Vector3i) -> Dictionary:
+
+func collect_overhang(start_pos: Vector3i, grounded_cache: Dictionary, checked_this_click: Dictionary) -> Dictionary:
 	# 1. Startblock checken (Luft oder Bedrock sofort ueberspringen)
 	var start_id: int = voxel_tool.get_voxel(start_pos)
 	if start_id == 0 or start_id == BEDROCK_BLOCK_ID or start_pos.y <= BEDROCK_Y:
@@ -103,6 +131,8 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 	var overhang: Dictionary = {start_pos: true} #true einfach nur ein bastard dummy
 	var anchors: Dictionary = {}
 	var queue: Array[Vector3i] = [start_pos]
+	checked_this_click[start_pos] = true
+
 
 	# 2. Alle verbundenen nicht-geerdeten Bloecke + ihre Boden-Anker sammeln
 	while queue.size() > 0:
@@ -121,7 +151,7 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 				continue
 
 			# Steht fest -> nur als Anker merken (nicht weiter in den Berg laufen)
-			if is_grounded(neighbor_pos, neighbor_block_id):
+			if is_grounded(neighbor_pos, neighbor_block_id, grounded_cache):
 				anchors[neighbor_pos] = true
 				continue
 
@@ -131,6 +161,7 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 				return {} #return nothing cuz we failed
 
 			overhang[neighbor_pos] = true
+			checked_this_click[neighbor_pos] = true
 			queue.append(neighbor_pos)
 
 	# 3. Gar kein Anker gefunden -> schwebt komplett frei -> FloodFill uebernimmt
@@ -144,7 +175,7 @@ func collect_overhang(start_pos: Vector3i) -> Dictionary:
 	return { "overhang": overhang, "anchors": anchors }
 
 
-func check_weight(overhang: Dictionary, anchors: Dictionary) -> void:
+func check_weight(overhang: Dictionary, anchors: Dictionary, grounded_cache: Dictionary) -> void:
 	var distances: Dictionary = {}
 	var parents: Dictionary = {}
 	var queue: Array[Vector3i] = []
@@ -202,5 +233,5 @@ func check_weight(overhang: Dictionary, anchors: Dictionary) -> void:
 		for direction in DIRECTIONS:
 			var neighbor_pos: Vector3i = break_pos + direction
 			var neighbor_block_id: int = voxel_tool.get_voxel(neighbor_pos)
-			if neighbor_block_id != 0 and not is_grounded(neighbor_pos, neighbor_block_id):
+			if neighbor_block_id != 0 and not is_grounded(neighbor_pos, neighbor_block_id, grounded_cache):
 				flood_fill_node.flood_fill(neighbor_pos)
