@@ -18,7 +18,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity") #
 
 @export var horizontal_min_voxel: int = 3 #from 6
 @export var grounded_mini_chunk_min_voxel: int = 40
-@export var max_overhang_size: int = 512
+@export var max_overhang_size: int = 4000
 
 const BLOCKS: Dictionary = {
 	1: { "name": "grass",     "max_support": 10,     "weight": 5 },   # 1 Block Überhang

@@ -4,6 +4,7 @@ extends CharacterBody3D
 @export var auto_jump_cooldown = 0.3
 @export var JUMP_VELOCITY = 6.42
 @export var mouse_sensitivity: float = 0.002
+@export var temp_block_id_to_place: int = 1
 
 @onready var terrain = get_parent().get_node_or_null("VoxelTerrain") #zieht sich die voxel terrain node und ist fine wenn er null kriegt
 @onready var camera_3d: Camera3D = $Camera3D
@@ -91,6 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var voxel_result = bi.pick_block()
 		if voxel_result:
 			Net.server_function("loose_block2",[voxel_result.position] )
+	if Input.is_action_just_pressed("add_block"):
+		bi.request_place_block(temp_block_id_to_place)
 
 
 

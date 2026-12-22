@@ -28,6 +28,13 @@ func delete_block(voxel_result_position: Vector3i):
 		if static_sys:
 			static_sys.static_update(voxel_result_position)
 
+
+@rpc("reliable", "any_peer", "call_local")
+func request_place_block(block_id: int):
+	var voxel_result = pick_block()
+	if voxel_result:
+		place_block.rpc_id(1, voxel_result.previous_position, block_id)
+
 @rpc("reliable", "any_peer", "call_local")
 func request_delete_block():
 	var voxel_result2 = pick_block()
@@ -92,5 +99,16 @@ func change_block(pos: Vector3i, block_id: int):
 		voxel_tool.set_voxel(pos, block_id)
 		print("[WORLD] Block at ", pos, " changed to ID: ", block_id)
 		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem") as StaticSystem
+		if static_sys:
+			static_sys.static_update(pos)
+
+
+
+@rpc("reliable", "any_peer", "call_local")
+func place_block(pos: Vector3i, block_id: int):
+	if multiplayer.is_server():
+		voxel_tool.set_voxel(pos, block_id)
+		print("[WORLD] Block placed at ", pos, " with ID: ", block_id)
+		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem")
 		if static_sys:
 			static_sys.static_update(pos)

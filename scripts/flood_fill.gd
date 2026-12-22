@@ -10,8 +10,8 @@ var steps: int = 0
 var hit_bedrock: bool = false
 var voxel_tool: VoxelTool
 var checked_blocks_array: Array
-@export var max_steps: int = 3000
-@export var budget_per_frame: int = 200
+@export var max_steps: int = 24000 # 6 Nachbar-Checks pro Block -> ca. 4.000 Bloecke (passt in MultiMeshManager instance_count = 5000)
+@export var budget_per_frame: int = 400
 var budget: int = 0
 
 var queue: Array = []
