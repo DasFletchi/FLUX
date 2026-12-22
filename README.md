@@ -23,6 +23,12 @@ You can find the current [GDD](https://docs.google.com/document/d/11Ip6rSM0H4UV5
 - [ ] **Structural Weight & Overhang Stress:** Add per-material weight and support limits so over-extended overhangs collapse.
 - [ ] ~~**Combined Falling Chunks:** Simulate disconnected multi-block structures as single rotating/tilting compound rigid bodies.~~ *(Deferred — out of scope for now due to dynamic meshing, center-of-mass, grid-resnap, and multiplayer cluster sync complexity.)*
 
+### TODOs / Building & Placement
+- [ ] **Prevent Placing Blocks Inside Players:** Check the target voxel's world-space `AABB` (accounting for `VoxelTerrain` scale `0.5`) against player collision bounds (`CharacterBody3D` under `World`, with a slight `.grow(-0.01)` tolerance) in `block_interactor.gd` before placing so blocks can't be placed inside/under your or another player's feet unless there is enough clearance (Minecraft-style jumping/pillaring).
+
+### TODOs / World Generation
+- [ ] **Smooth Biome Blending (Lerp Transitions):** Replace the hard chunk-level cutoff (`noise_val < 0.0`) in `bifrost_dispatcher.gd` between `desert_generator` and `meadow_generator` with smooth per-column / per-voxel blending across a transition zone (e.g., lerping terrain height and surface block selection from `biome_noise`) so biomes transition smoothly instead of forming hard chunk walls.
+
 
 
 # CONTRIBUTING
