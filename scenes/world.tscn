@@ -16,7 +16,7 @@
 [ext_resource type="PackedScene" uid="uid://c0ahgyeoaoo0n" path="res://scenes/multi_mesh_manager.tscn" id="10_w7kh3"]
 [ext_resource type="PackedScene" uid="uid://cs4etxb4ktp4i" path="res://scenes/FloodFill.tscn" id="11_e3hyu"]
 [ext_resource type="PackedScene" uid="uid://urfgscikxt1a" path="res://scenes/StaticSystem.tscn" id="12_q5onr"]
-[ext_resource type="Script" path="res://scripts/explosion_manager.gd" id="13_exp_mgr"]
+[ext_resource type="Script" uid="uid://d3v1s0t1iy5lp" path="res://scripts/explosion_manager.gd" id="13_exp_mgr"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_nnsk1"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -146,7 +146,7 @@ spawn_path = NodePath("..")
 
 [node name="StaticSystem" parent="." unique_id=1014664764 instance=ExtResource("12_q5onr")]
 
-[node name="ExplosionManager" type="Node3D" parent="."]
+[node name="ExplosionManager" type="Node3D" parent="." unique_id=1945892456]
 script = ExtResource("13_exp_mgr")
 
 [connection signal="pressed" from="CanvasLayer/VBoxContainer/HOST" to="." method="_on_host_pressed"]

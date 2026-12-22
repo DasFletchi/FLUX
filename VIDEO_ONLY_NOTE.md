@@ -17,5 +17,12 @@ I currently see **no real use case** for TNT or a Hydrogen Bomb in **FLUX**, and
 - `F`: Ignite targeted bomb (or throw primed TNT / drop primed H-Bomb)
 - `G`: Detonate all placed TNT & H-Bombs
 - `T`: H-Bomb Air-Drop onto target
+- `V`: Toggle smoke / mushroom clouds on/off
+- `B`: Toggle `0.35x` slow-mo
 - `C`: Toggle fly mode (`Space` up, `Ctrl` down, `Shift` faster)
 - `H`: Toggle mini HUD
+
+## Highlights (Video-Only Build)
+- Strict 1-to-1 voxel-to-rigidbody conversion (every destroyed voxel becomes a real `MultiMeshManager` RigidBody)
+- Jolt limits raised in `project.godot` (`max_bodies = 65536`, `max_body_pairs = 262144`, `max_contact_constraints = 131072`)
+- `static_update()` muted in `block_interactor.gd`'s `change_block()` to prevent landed rubble from triggering infinite `"Nuking overhang :)"` loops

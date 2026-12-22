@@ -101,9 +101,7 @@ func change_block(pos: Vector3i, block_id: int):
 			return
 		voxel_tool.set_voxel(pos, block_id)
 		print("[WORLD] Block at ", pos, " changed to ID: ", block_id)
-		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem") as StaticSystem
-		if static_sys:
-			static_sys.static_update(pos)
+		# Disabled on video/tnt-nuke branch so landed explosion rubble doesn't re-trigger infinite "Nuking overhang :)" loops
 
 
 

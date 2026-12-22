@@ -2,7 +2,7 @@ extends Node3D
 #this script is gonna spawn a new multimesh instance for each new block
 
 @export var visible_instance_count: int = 0
-@export var instance_count: int = 5000
+@export var instance_count: int = 45000
 @export var block_size: Vector3 = Vector3(0.5, 0.5, 0.5)
 @export var t_till_mmi_plus: int = 20
 @export var mmi_plus: int = 5000
@@ -13,7 +13,7 @@ extends Node3D
 @export var block_phys_friction: float = 0.8
 @export var slippy_block_phys_friction: float = 0.05
 @export var block_phys_bounce: float = 0.0
-@export var max_phys_block_age_ms: int = 4000
+@export var max_phys_block_age_ms: int = 14000
 @export var max_steps: int = 64
 @export var slippy_max_2D_speed: float = 0.7
 @export var slippy_max_position_error: float = 0.02
@@ -46,6 +46,7 @@ var active_multimeshes: Dictionary = {}
 var block_bodies: Dictionary = {}
 var block_birth_date: Dictionary = {}
 var block_flight_data: Dictionary = {}
+var blast_bodies: Dictionary = {}
 
 var block_materials_in_int = {
 	1: preload("res://scenes/blocks/materials/grass.tres"),
@@ -128,15 +129,16 @@ func spb_impulse(block_id: int, position: Vector3, linear_vel: Vector3, angular_
 	PhysicsServer3D.body_add_shape(body, shared_shape)
 	PhysicsServer3D.body_set_space(body, space)
 	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP_MODE, PhysicsServer3D.BODY_DAMP_MODE_REPLACE)
-	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, 0.15)
-	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_BOUNCE, 0.12)
-	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_FRICTION, block_phys_friction)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, 0.04)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_BOUNCE, 0.24)
+	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_FRICTION, 0.65)
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_RIGID)
 	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), position))
 	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, linear_vel)
 	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, angular_vel)
 	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_SLEEPING, false)
 	block_birth_date[body] = Time.get_ticks_msec()
+	blast_bodies[body] = true
 	if not block_bodies.has(block_id):
 		block_bodies[block_id] = []
 	block_bodies[block_id].append(body)
@@ -174,10 +176,15 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 		# Und bei Platz 2 crasht Godot, weil es Platz 2 gar nicht mehr gibt (Index out of bounds).
 		# Beim RÜCKWÄRTS zählen (2 -> 1 -> 0) löscht man von hinten: Vorne verschiebt sich nichts, niemand wird übersprungen und nix crasht!
 		for index in range(bodies.size() - 1, -1, -1):
-			var body_transform = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_TRANSFORM)
-			var real_vel: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
-			var real_ang: Vector3 = PhysicsServer3D.body_get_state(bodies[index], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY)
-			var age_in_ms = Time.get_ticks_msec() - block_birth_date[bodies[index]] #grabs the correct birth date from our dict's
+			var body_rid: RID = bodies[index]
+			var body_transform = PhysicsServer3D.body_get_state(body_rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+			var real_vel: Vector3 = PhysicsServer3D.body_get_state(body_rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+			var age_in_ms = Time.get_ticks_msec() - block_birth_date[body_rid] #grabs the correct birth date from our dict's
+			# Fast path for violently blasted rigidbodies: skip homing/alignment/voxel probing while airborne
+			if blast_bodies.has(body_rid) and (age_in_ms < 1400 or real_vel.length() > 3.0):
+				mmi2.multimesh.set_instance_transform(index, body_transform)
+				continue
+			var real_ang: Vector3 = PhysicsServer3D.body_get_state(body_rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY)
 			var voxel_pos  := Vector3i(terrain.to_local(body_transform.origin).floor())
 			var steps := 0
 			while voxel_tool.get_voxel(voxel_pos) != 0 and steps < max_steps:
@@ -259,6 +266,7 @@ func _physics_process(delta: float) -> void: # we need the underscore, because e
 				# Sort out stuff
 				block_birth_date.erase(bodies[index])
 				block_flight_data.erase(bodies[index])
+				blast_bodies.erase(bodies[index])
 				PhysicsServer3D.free_rid(bodies[index]) # Free the RID to avoid memory leaks
 				bodies.remove_at(index) # Remove the body from the array
 				mmi2.multimesh.visible_instance_count -= 1 # Decrease the visible instance count

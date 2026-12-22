@@ -315,6 +315,10 @@ add_block={
 
 3d/physics_engine="Jolt Physics"
 3d/default_gravity=16.0
+jolt_physics_3d/limits/max_bodies=65536
+jolt_physics_3d/limits/max_body_pairs=262144
+jolt_physics_3d/limits/max_contact_constraints=131072
+jolt_physics_3d/limits/temporary_memory_buffer_size=128
 
 [rendering]
 

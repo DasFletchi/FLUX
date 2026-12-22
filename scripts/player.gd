@@ -19,6 +19,7 @@ var _first_tick: bool = true
 
 # Video-Worktree extras (TNT / Hydrogen Bomb / Fly Cam / Shake / minimal HUD)
 var fly_mode: bool = false
+var slowmo_enabled: bool = false
 var _shake_strength: float = 0.0
 var _shake_time: float = 0.0
 var _shake_duration: float = 0.0
@@ -150,6 +151,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				fly_mode = not fly_mode
 				velocity = Vector3.ZERO
 				_update_video_hud()
+			KEY_V:
+				if exp_mgr:
+					exp_mgr.toggle_smoke()
+					_update_video_hud()
+			KEY_B:
+				slowmo_enabled = not slowmo_enabled
+				Engine.time_scale = 0.35 if slowmo_enabled else 1.0
+				_update_video_hud()
 			KEY_H:
 				if _hud_layer:
 					_hud_layer.visible = not _hud_layer.visible
@@ -172,12 +181,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					exp_mgr.ignite_all_placed()
 			KEY_T:
 				if exp_mgr:
-					var hit = bi.pick_block(70.0)
+					var hit = bi.pick_block(160.0)
 					if hit:
 						exp_mgr.spawn_airdrop_hbomb(exp_mgr.voxel_to_world(hit.previous_position))
 					else:
 						var forward: Vector3 = -camera_3d.global_transform.basis.z
-						exp_mgr.spawn_airdrop_hbomb(global_position + Vector3(forward.x, 0, forward.z).normalized() * 14.0)
+						exp_mgr.spawn_airdrop_hbomb(global_position + Vector3(forward.x, 0, forward.z).normalized() * 32.0)
 
 
 func add_camera_shake(strength: float, duration: float) -> void:
@@ -189,28 +198,33 @@ func add_camera_shake(strength: float, duration: float) -> void:
 
 func _build_video_hud() -> void:
 	_hud_layer = CanvasLayer.new()
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 16)
+
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.offset_left = 18
-	panel.offset_bottom = -18
-	panel.offset_top = -56
-	panel.offset_right = 20
-	panel.grow_horizontal = Control.GROW_DIRECTION_END
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.09, 0.68)
+	sb.bg_color = Color(0.06, 0.07, 0.09, 0.72)
 	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
 	panel.add_theme_stylebox_override("panel", sb)
 
 	_hud_label = Label.new()
-	_hud_label.add_theme_font_size_override("font_size", 16)
+	_hud_label.add_theme_font_size_override("font_size", 14)
 	_hud_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
 	panel.add_child(_hud_label)
-	_hud_layer.add_child(panel)
+	margin.add_child(panel)
+	_hud_layer.add_child(margin)
 	add_child(_hud_layer)
 
 
@@ -223,7 +237,10 @@ func _update_video_hud() -> void:
 	elif temp_block_id_to_place == 9:
 		sel = "H-BOMB"
 	var fly_txt: String = "AN" if fly_mode else "AUS"
-	_hud_label.text = "[1] Grass  [2] TNT  [3] H-Bomb  (Aktiv: %s)  |  [RMB] Setzen  [F] Zünden/Werfen  [G] Alle  [T] Air-Drop  [C] Fly:%s  [H] HUD" % [sel, fly_txt]
+	var slow_txt: String = "0.35x" if slowmo_enabled else "1x"
+	var exp_mgr = get_parent().get_node_or_null("ExplosionManager")
+	var smoke_txt: String = "AN" if (exp_mgr == null or exp_mgr.smoke_enabled) else "AUS"
+	_hud_label.text = "[1] Grass [2] TNT [3] H-Bomb (%s) | [RMB] Setzen [F] Zünden [G] Alle [T] Air-Drop [V] Wolken:%s [B] Speed:%s [C] Fly:%s [H] HUD" % [sel, smoke_txt, slow_txt, fly_txt]
 
 
 
