@@ -233,5 +233,5 @@ func check_weight(overhang: Dictionary, anchors: Dictionary, grounded_cache: Dic
 		for direction in DIRECTIONS:
 			var neighbor_pos: Vector3i = break_pos + direction
 			var neighbor_block_id: int = voxel_tool.get_voxel(neighbor_pos)
-			if neighbor_block_id != 0 and not is_grounded(neighbor_pos, neighbor_block_id, grounded_cache):
+			if neighbor_block_id != 0 and not is_grounded(neighbor_pos, neighbor_block_id, {}): #give him not the cache it could be altered and weird and idk
 				flood_fill_node.flood_fill(neighbor_pos)
