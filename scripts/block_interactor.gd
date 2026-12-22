@@ -24,6 +24,9 @@ func delete_block(voxel_result_position: Vector3i):
 			return
 		voxel_tool.set_voxel(voxel_result_position, 0) #nicht die klassen einfach so reinschrieben godot kann keine gedanken elsen, eimnfach IMMER variablen nutzen er hat den context nicht aber wenn man eine var über ein GDScriptnative class object macht dann schon
 		print("Block at: ", voxel_result_position, " was successfully removed")
+		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem") as StaticSystem
+		if static_sys:
+			static_sys.static_update(voxel_result_position)
 
 @rpc("reliable", "any_peer", "call_local")
 func request_delete_block():
@@ -88,3 +91,6 @@ func change_block(pos: Vector3i, block_id: int):
 			return
 		voxel_tool.set_voxel(pos, block_id)
 		print("[WORLD] Block at ", pos, " changed to ID: ", block_id)
+		var static_sys = get_parent().get_parent().get_node_or_null("StaticSystem") as StaticSystem
+		if static_sys:
+			static_sys.static_update(pos)

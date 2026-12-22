@@ -168,9 +168,7 @@ func loose_block2(position):
 	if block_id == 0 or block_id == 7 or voxel_pos.y <= -160:
 		print("[WORLD ERROR] No block found at position: ", position, ". Cannot spawn loose block.")
 		return
-	if bi == null:
-		return
-	bi.delete_block(voxel_pos)
+	voxel_tool.set_voxel(voxel_pos, 0)
 	var block_middle_local = Vector3(voxel_pos) + Vector3(0.5, 0.5, 0.5)
 	var spawn_pos = terrain.to_global(block_middle_local)
 	multi_mesh_manager.spb(block_id, spawn_pos)

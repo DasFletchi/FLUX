@@ -1,3 +1,4 @@
+class_name StaticSystem
 extends Node
 
 const DIRECTIONS = [
@@ -76,8 +77,21 @@ func is_grounded(voxel_pos: Vector3i, block_id: int) -> bool:
 	return false
 
 
-func static_update(overhang: Dictionary, anchors: Dictionary) -> void:
-	pass
+func static_update(voxel_pos: Vector3i) -> void:
+	var targets: Array[Vector3i] = [voxel_pos]
+	if voxel_tool.get_voxel(voxel_pos) == 0:
+		targets.clear()
+		for direction in DIRECTIONS:
+			targets.append(voxel_pos + direction)
+
+	for target_pos in targets:
+		var block_id: int = voxel_tool.get_voxel(target_pos)
+		if block_id == 0 or block_id == BEDROCK_BLOCK_ID or is_grounded(target_pos, block_id):
+			continue
+		var result: Dictionary = collect_overhang(target_pos)
+		if not result.is_empty():
+			check_weight(result["overhang"], result["anchors"])
+
 
 
 func collect_overhang(start_pos: Vector3i) -> Dictionary:
@@ -179,3 +193,14 @@ func check_weight(overhang: Dictionary, anchors: Dictionary) -> void:
 		var share: float = total_load / float(block_parents.size()) #fairly share the weight of that block fair and square between each parent
 		for random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep: Vector3i in block_parents:
 			loads[random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep] = loads.get(random_ahh_var_name_goofy_goof_ahhhh_its_1_am_on_a_monday_I_should_sleep, 0.0) + share
+
+	if break_pos == null:
+		return
+	Net.server_function("loose_block2", [break_pos])
+	var flood_fill_node = get_parent().get_node_or_null("FloodFill")
+	if flood_fill_node:
+		for direction in DIRECTIONS:
+			var neighbor_pos: Vector3i = break_pos + direction
+			var neighbor_block_id: int = voxel_tool.get_voxel(neighbor_pos)
+			if neighbor_block_id != 0 and not is_grounded(neighbor_pos, neighbor_block_id):
+				flood_fill_node.flood_fill(neighbor_pos)
